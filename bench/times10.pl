@@ -8,6 +8,8 @@
 %
 %   symbolic derivative of ((((((((x*x)*x)*x)*x)*x)*x)*x)*x)*x
 
+:- use_module(stdlib).
+
 test :- between(1,1000,X),top,fail.
 top:-times10.
 

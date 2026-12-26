@@ -1,3 +1,4 @@
+:- use_module(compiler).
 
 main :-
     compile_file('bench/derive.pl'),

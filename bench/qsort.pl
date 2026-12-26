@@ -8,6 +8,8 @@
 %
 %   quicksort a list of 50 integers
 
+:- use_module(stdlib).
+
 test :- between(1,1000,X),top,fail.
 top:-qsort.
 

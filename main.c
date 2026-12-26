@@ -249,6 +249,8 @@ cell *cell_area;
 cell *heap;
 int cell_size;
 int variant_max;
+#define MIN_CELL_MILLIONS 10
+#define MAX_CELL_MILLIONS 60
 #define DEFAULT_CELL_SIZE 30000000
 
 int IS_INCELL(int addr)
@@ -302,7 +304,8 @@ void usage()
     printf("-f          -- NPL treats undefined errors as fail.\n");
     printf("-h          -- display help.\n");
     printf("-l          -- display Lisp like S.\n");
-    printf("-m N        -- NPL runs with N(30>=N>=10) mega cells.\n");
+    printf("-m N        -- allocate N million cells (%d to %d, default %d).\n",
+           MIN_CELL_MILLIONS, MAX_CELL_MILLIONS, DEFAULT_CELL_SIZE / 1000000);
     printf("-n          -- NPL runs with network mode.\n");
     printf("-r          -- NPL does not use editable REPL.\n");
     printf("-s filename -- NPL runs file with script mode.\n");
@@ -314,8 +317,25 @@ int main(int argc, char *argv[])
     int ch, input;
     struct winsize w;
 
+    const char *options = "c:s:m:rhavnlf";
+    int requested_size = DEFAULT_CELL_SIZE;
+
+    // Resolve memory size before initialization, even when -m follows -c or -s.
+    opterr = 0;
+    while ((ch = getopt(argc, argv, options)) != -1) {
+        if (ch == 'm') {
+            char *end;
+            long millions = strtol(optarg, &end, 10);
+            requested_size = (*end == '\0' && millions >= MIN_CELL_MILLIONS &&
+                              millions <= MAX_CELL_MILLIONS)
+                ? (int)millions * 1000000 : DEFAULT_CELL_SIZE;
+        }
+    }
+    optind = 1;
+    opterr = 1;
+
     signal(SIGINT, reset);
-    alloc_cell(cell_size);
+    alloc_cell(requested_size);
     init_cell();
     init_builtin();
     init_operator();
@@ -336,7 +356,7 @@ int main(int argc, char *argv[])
 	goto repl;
     }
 
-    while ((ch = getopt(argc, argv, "c:s:m:rhavnlf")) != -1) {
+    while ((ch = getopt(argc, argv, options)) != -1) {
 	switch (ch) {
 	case 'c':
 	    b_consult(list1(makeconst(optarg)), NIL, 0);
@@ -355,9 +375,6 @@ int main(int argc, char *argv[])
 	    usage();
 	    exit(EXIT_SUCCESS);
 	case 'm':
-	    cell_size = strtol(optarg, NULL, 10) * 1000000;
-	    if (cell_size < 10000000 || cell_size > 30000000)
-		cell_size = DEFAULT_CELL_SIZE;
 	    break;
 	case 'n':
 	    printf("SCBM-Prolog runs with network mode.\n");

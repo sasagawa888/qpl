@@ -8,6 +8,8 @@
 %
 %   symbolic derivative of log(log(log(log(log(log(log(log(log(log(x))))))))))
 
+:- use_module(stdlib).
+
 test :- between(1,1000,X),top,fail.
 top:-log10.
 

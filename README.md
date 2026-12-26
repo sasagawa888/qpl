@@ -98,12 +98,18 @@ List of options:
 -f          -- NPL treats undefined errors as fail.
 -h          -- display help.
 -l          -- display Lisp like S.
--m N        -- NPL runs with N(30>=N>=10) mega cells.
+-m N        -- allocate N million cells (10 to 60, default 30).
 -n          -- NPL runs with network mode.
 -r          -- NPL does not use editable REPL.
 -s filename -- NPL runs file with script mode.
 -v          -- dislplay version number.
 ```
+
+SCBM defaults to 30 million cells. On memory-constrained systems such as
+a Raspberry Pi, try `scbm -m 10` for small workloads. For the Boyer benchmark,
+run `./scbm -m 60 -c bench/boyer.pl` from the repository root and enter `top.`.
+See the [memory settings](document/MANUAL.md#cell-allocation) and
+[benchmark results](document/BENCH.md).
 
 ## Goal
 SCBM-Prolog aims to enjoy the experience of DEC10-Prolog from the 1980s.

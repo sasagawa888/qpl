@@ -14,13 +14,11 @@ written by kenichi sasagawa 2016/9~
 
 /*
 memory map
-address 
-0          -  5,000,000  heap area
- 5,000,001 - 30,000,000  working area 
-30,000,001 - 32,000,000  variant area
+Heap starts at 0 and ends at HEAPSIZE.
+Work starts at HEAPSIZE + 1 with cell_size as the exclusive limit.
+Variant addresses start at cell_size + 1 and are below variant_max.
 */
 #define VERSION     2.20
-//#define CELLSIZE    30000000  // if raspberry PI set smaller size.
 #define HEAPSIZE     5000000
 #define FREESIZE         500
 #define STACKSIZE    2000000

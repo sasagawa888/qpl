@@ -8,6 +8,8 @@
 %
 %   "naive"-reverse a list of 30 integers
 
+:- use_module(stdlib).
+
 test :- between(1,1000,X),top,fail.
 top:-nreverse.
 

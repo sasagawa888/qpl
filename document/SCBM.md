@@ -609,12 +609,17 @@ SCBM separates **list nodes** (their position in a proof sequence) from **predic
 ```c
 typedef struct bidirectional {
     int back;
+    int original_back;
     int front;
     int entity;
 } bidirectional;
 
-#define LISTSIZE 50000
-#define OBJSIZE  50000
+#ifndef LISTSIZE
+#define LISTSIZE 200000
+#endif
+#ifndef OBJSIZE
+#define OBJSIZE 200000
+#endif
 
 static bidirectional blist[LISTSIZE][THREADSIZE];
 static int   proof_obj[OBJSIZE][SCBM_ELT_SIZE][THREADSIZE];
@@ -633,6 +638,11 @@ int call_flag[THREADSIZE];
 - `lp` and `op` are allocation high-water indices for the two tables. Rewinding them makes subsequently allocated indices reusable; it does **not** clear their old contents.
 - `pc` identifies the current node, not a machine-code instruction address.
 - All these arrays are statically allocated and indexed by `th`; thread correctness additionally depends on the surrounding runtime.
+
+The defaults in [jump.h](../jump.h) apply when compiling a Prolog file.
+[Boyer](../bench/boyer.pl) overrides both sizes to 1,000,000 for its own
+compiled module. Recompile the module after changing either size.
+The [runtime cell setting](MANUAL.md#cell-allocation) does not resize these arrays.
 
 The object layout begins with 64 general-purpose integer slots (`DATA_SIZE = 64`), followed by named SCBM fields:
 

@@ -1,5 +1,19 @@
 # SCBM-Prolog User's Manual
 
+## Cell allocation
+
+`scbm -m N` allocates N million cells at startup. Use an integer from 10 to 60.
+Omitting the option or specifying a value outside this range selects 30 million
+cells. SCBM applies the setting before loading files with `-c` or `-s`.
+
+The heap boundary stays at 5 million cells. The default leaves about 25 million
+working cells, and `-m 60` leaves about 55 million. The process also uses memory
+for other structures, including the [compiled proof tables](SCBM.md).
+Their sizes are fixed at compile time and independent of `-m`.
+
+To run [Boyer](BENCH.md) from the repository root, start
+`./scbm -m 60 -c bench/boyer.pl` and enter `top.` at the prompt.
+
 ## Built-in Operators
 
 ### □ ,
