@@ -2816,6 +2816,12 @@ deterministic([_|Cs],D,P,H,A) :-
 
 % Difference-list divide and conquer. The splitter must already be
 % deterministic. Only the second recursive call becomes a jump.
+% Example (assuming partition/4 is deterministic):
+%   qsort([X|Xs],R,T) :-
+%       partition(Xs,X,Left,Right),
+%       qsort(Right,Mid,T),       % First: recursive call
+%       qsort(Left,R,[X|Mid]).    % Last: jump
+%   qsort([],End,End) :- !.
 split_tail(Head,Split,First,Last,Base) :-
     Head =.. [P,[X|Xs],R,T],
     n_property(Split,predicate),
