@@ -2814,7 +2814,32 @@ deterministic([X|Cs],D,P,H,A) :-
 deterministic([_|Cs],D,P,H,A) :-
     deterministic(Cs,D,P,H,A).
 
+% Difference-list divide and conquer. The splitter must already be
+% deterministic. Only the second recursive call becomes a jump.
+split_tail(Head,Split,First,Last,Base) :-
+    Head =.. [P,[X|Xs],R,T],
+    n_property(Split,predicate),
+    Split =.. [S,Xs,X,Left,Right],
+    S \== P,
+    det_pass1(Split),
+    n_property(First,predicate),
+    n_property(Last,predicate),
+    First =.. [P,Right,Mid,T],
+    Last =.. [P,Left,R,[X|Mid]],
+    Base =.. [P,[],End,End],
+    n_compiler_variable(End),
+    Vars = [X,Xs,R,T,Left,Right,Mid],
+    split_variables(Vars),
+    independ_head1(Vars).
+
+split_variables([]).
+split_variables([V|Vs]) :-
+    n_compiler_variable(V),
+    split_variables(Vs).
+
 % arguments = [clauses],tail_count,pred_count, halt_base_count,all_count, arity
+tail_recursive([(Head :- Split,First,Last),(Base :- !)],0,0,0,2,3) :-
+    split_tail(Head,Split,First,Last,Base), !.
 tail_recursive([],T,P,H,A,_) :-
     %write(user_output,T),write(user_output,P),write(user_output,H),write(user_output,A),nl,
     T >= 1,
@@ -2840,7 +2865,7 @@ tail_recursive([(Head :- Body)|Cs],T,P,H,A,N) :-
     independ_body(Head,Body1),
     det_body(Head,Body1,[]),
     tail_body(Head,Body),
-    not(tail_body(Head,Body1)), % ...,qsort(),qsort(). not tco
+    not(tail_body(Head,Body1)), % Other consecutive self calls need a separate check.
     T1 is T+1,!,
     tail_recursive(Cs,T1,P,H,A,N).
 tail_recursive([X|Cs],D,P,H,A,N) :-

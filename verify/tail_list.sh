@@ -51,6 +51,8 @@ awk '
     END { if (jumps != 2) exit 1 }
 ' bench.c
 grep -Fq 'compiling partition/4 tail' compile.log
+grep -Fq 'compiling qsort/3 tail' compile.log
+grep -Fq 'Jcall_det(Jmakecomp("qsort")' bench.c
 grep -Fq 'compiling concatenate/3 tail' compile.log
 "$root/scbm" -r > result.log <<'PL'
 ['./bench.o'].
@@ -60,6 +62,9 @@ partition([1,3],2,[1],[4]),write(unexpected),nl,fail.
 concatenate([X,b,X],[c],[a,b,a,c]),write(shared(X)),nl,fail.
 (concatenate([X,b],[],[a,c]);X=z),write(restored(X)),nl,fail.
 qsort([3,1,2,1],R,[]),write(sorted(R)),nl,fail.
+qsort([],R,[z]),write(base(R)),nl,fail.
+qsort([2,3,1],R,[z]),write(suffix(R)),nl,fail.
+qsort([2,1],[2,1],[]),write(unexpected),nl,fail.
 nreverse([a,b,c],R),write(reversed(R)),nl,fail.
 halt.
 PL
@@ -69,6 +74,8 @@ grep -Fq empty_ok result.log
 grep -Fq 'shared(a)' result.log
 grep -Fq 'restored(z)' result.log
 grep -Fq 'sorted([1,1,2,3])' result.log
+grep -Fq 'base([z])' result.log
+grep -Fq 'suffix([1,2,3,z])' result.log
 grep -Fq 'reversed([c,b,a])' result.log
 
 # A shared head without a cut must retain later alternatives.
@@ -97,6 +104,12 @@ cat > choose.pl <<'PL'
 choose([],A,A) :- !.
 choose([H|T],A,R) :- H > 0, choose(T,[H|A],R).
 choose([H|T],A,R) :- H < 10, choose(T,A,R).
+% Both partitions must remain available to the first recursive call.
+divide(L,X,L,[]).
+divide(L,X,[],L).
+arrange([X|Xs],R,T) :-
+    divide(Xs,X,A,B), arrange(B,M,T), arrange(A,R,[X|M]).
+arrange([],R,R) :- !.
 PL
 "$root/scbm" -r > compile.log <<'PL'
 use_module(compiler).
@@ -104,6 +117,7 @@ compile_file('./choose.pl').
 halt.
 PL
 grep -Fq 'compiling choose/3 nondet' compile.log
+grep -Fq 'compiling arrange/3 nondet' compile.log
 "$root/scbm" -r > result.log <<'PL'
 ['./choose.o'].
 findall(X,choose([1,2],[],X),L),write(choices(L)),nl,fail.
