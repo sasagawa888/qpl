@@ -68,6 +68,19 @@ void errorcomp(int errnum, int name, int arg)
 
 
 //-------error------
+static _Noreturn void finish_error(int th);
+
+// The normal resource handler binds %ResourceType and would push again.
+_Noreturn void local_stack_overflow(int th)
+{
+    error_code = RESOURCE_ERR;
+    if (check_flag)
+	longjmp(buf1, 1);
+    ESCFRED;
+    printf("Resource error [] \"local stack size\"");
+    finish_error(th);
+}
+
 void exception(int errnum, int ind, int arg, int th)
 {
 
@@ -465,6 +478,11 @@ void exception(int errnum, int ind, int arg, int th)
 
 
     }
+    finish_error(th);
+}
+
+static _Noreturn void finish_error(int th)
+{
     printf("\n");
     stok.ch = NUL;
     stok.flag = GO;

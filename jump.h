@@ -877,7 +877,13 @@ static inline int Sreplace(int x,int y,int th)
     return(addr);
 }
 
-
+// A literal cut cannot retry. Its unused retry slots hold the bounds
+// after the complete clause body (including the continuation) was built.
+static inline void Ssave_cut(int e, int th)
+{
+    proof_obj[e][RETRY_LP_SCBM][th] = lp[th];
+    proof_obj[e][RETRY_OP_SCBM][th] = op[th];
+}
 
 // for cut operator
 static inline int Scut(int x, int th)
@@ -891,9 +897,16 @@ static inline int Scut(int x, int th)
     return Sback(x,th);
 }
 
+// Only direct clause cuts have a saved allocation boundary.
+// Bindings and work cells can still be referenced by the continuation.
+static inline void Scut_body(int x, int th)
+{
+    int e = Sentity(x,th);
+    Scut(x,th);
+    lp[th] = proof_obj[e][RETRY_LP_SCBM][th];
+    op[th] = proof_obj[e][RETRY_OP_SCBM][th];
+}
 
-
-    
 //for force backtrack when success
 static inline int Sbacktrack1(int x, int th)
 {

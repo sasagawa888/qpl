@@ -107,7 +107,11 @@ cdeclare("#include <stdio.h>").
 ```
 
 ## C inline library option
-To add compilation options, use clibrary/1.
+Use `clibrary/1` to add GCC options for one source file. The compiler
+records them in a leading `// SCBM clibrary:` comment in the generated C.
+Keep this line first when editing the C file. Both `compile_file(F,o)`
+and `compile_file(F,p)` read it, even in a new SCBM session. Regenerate
+older C files with `compile_file(F,c)` to include the options.
 e.g. 
 
 ```

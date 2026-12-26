@@ -789,15 +789,14 @@ The practical distinction is that `Sbacktrack1` preserves a retryable current NO
 
 ### A.8. Cut operation
 
-**`Scut(int x, int th) -> int`** performs the following steps:
+For a literal cut in a clause body, the compiler emits two calls.
 
-1. Save `back = Sback(x, th)`, the node after the current cut position.
-2. Walk toward earlier nodes using `front` until a node carrying a non-`NIL` `FIRST_SCBM` is found.
-3. Take `front = Sfront(found_node, th)`.
-4. Connect `front` directly to the previously saved `back` using `Sconc(front, back, th)`.
-5. Return `back` as the continuation node.
+1. **`Ssave_cut(e, th)`** records `lp` and `op` after allocating every goal of the clause body, including those following the cut. The cut object cannot be retried, so its `RETRY_LP_SCBM` and `RETRY_OP_SCBM` fields can hold these bounds.
+2. **`Scut_body(x, th)`** calls `Scut(x, th)` and restores both allocation pointers. This makes the storage allocated while proving the goals before the cut reusable in constant time. The caller, the cut itself and the remaining goals survive the rewind. Bindings, variant addresses and work cells remain valid for the continuation.
 
-Thus `Scut` **splices a segment out of the active proof sequence**, pruning the portion between the surrounding links. This particular function does not itself rewind `lp` or `op`, and it does not test `NONDET` while searching. It assumes that a suitable `FIRST` marker is reachable; otherwise `front` would not be initialized before `Sconc`. The exact logical scope of cut also depends on where the compiler places `FIRST` markers and how generated code invokes `Scut`.
+`Scut` reads the owner from the cut object's `LABEL_SCBM`, copies the owner's enclosing retry link into the cut's `FIRST_SCBM`, marks the cut as deterministic and connects the owner's predecessor to the cut. The cut remains in the sequence so that backtracking can reach the caller. Cuts inside disjunction branches and cuts executed via `call/1` use `Scut` alone because they have no saved clause-body bounds.
+
+Recompile existing Prolog modules to enable this reclamation.
 
 ### A.9. Counters and debugging
 
@@ -816,7 +815,7 @@ The API depends on several conditions that should be stated explicitly in a form
 6. **No automatic initialization of every slot.** Constructors initialize only the fields shown in their bodies. Reused table entries can contain older values in other fields.
 7. **Implementation-specific control transfer.** `proof_goto` contains C label addresses, requiring compiler support for labels as values and computed `goto`.
 
-This appendix specifies the API **visible in the supplied source**. It does not claim to define the internals of `Junbind`, `Jget_sp`, the object allocation conventions outside these functions, or any additional standalone garbage collector such as `Scollect_proof` unless their definitions are supplied. The explicit list/object reclamation behavior demonstrated here is the `lp`/`op` rewind performed during `FIRST` restoration.
+This appendix specifies the API **visible in the supplied source**. It does not claim to define the internals of `Junbind`, `Jget_sp`, the object allocation conventions outside these functions, or any additional standalone garbage collector such as `Scollect_proof` unless their definitions are supplied. Both `FIRST` restoration and direct clause cuts can reclaim list and object storage by rewinding `lp` and `op`.
 
 ## PROTECT and REPAIR in SCBM
 

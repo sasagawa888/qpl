@@ -989,137 +989,43 @@ int read_line(int flag)
 	    }
 	    break;
 
-	default:
-	    //limit terminal width
-	    if (buffer[ed_width - 6][0] != 0) {
-		c = n_getch();
-		goto loop;
-	    }
+	default: {
+            int width = isUni2(c) ? 2 : isUni3(c) ? 3 : isUni4(c) ? 4 :
+                        isUni5(c) ? 5 : isUni6(c) ? 6 : 1;
+            // Reserve the whole character plus the line ending and terminator.
+            if ((ed_width > 6 && ed_width - 6 < BUFSIZE &&
+                 buffer[ed_width - 6][0] != 0) ||
+                j > BUFSIZE - width - 2 || buffer[BUFSIZE - width - 2][0]) {
+                for (k = 1; k < width; k++)
+                    n_getch();
+                break;
+            }
 
-	    if (isUni2(c)) {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 2][0];
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (ed_rparen_col >= j - 2)
-		    ed_rparen_col = ed_rparen_col + 2;
-		if (ed_lparen_col >= j - 2)
-		    ed_lparen_col = ed_rparen_col + 2;
-		if (ed_rbracket_col >= j - 2)
-		    ed_rbracket_col = ed_rbracket_col + 2;
-		if (ed_lbracket_col >= j - 2)
-		    ed_lbracket_col = ed_rbracket_col + 2;
-	    } else if (isUni3(c)) {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 3][0];
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (ed_rparen_col >= j - 3)
-		    ed_rparen_col = ed_rparen_col + 3;
-		if (ed_lparen_col >= j - 3)
-		    ed_lparen_col = ed_rparen_col + 3;
-		if (ed_rbracket_col >= j - 3)
-		    ed_rbracket_col = ed_rbracket_col + 3;
-		if (ed_lbracket_col >= j - 3)
-		    ed_lbracket_col = ed_rbracket_col + 3;
-	    } else if (isUni4(c)) {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 4][0];
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (ed_rparen_col >= j - 4)
-		    ed_rparen_col = ed_rparen_col + 4;
-		if (ed_lparen_col >= j - 4)
-		    ed_lparen_col = ed_rparen_col + 4;
-		if (ed_rbracket_col >= j - 4)
-		    ed_rbracket_col = ed_rbracket_col + 4;
-		if (ed_lbracket_col >= j - 4)
-		    ed_lbracket_col = ed_rbracket_col + 4;
-	    } else if (isUni5(c)) {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 5][0];
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (ed_rparen_col >= j - 5)
-		    ed_rparen_col = ed_rparen_col + 5;
-		if (ed_lparen_col >= j - 5)
-		    ed_lparen_col = ed_rparen_col + 5;
-		if (ed_rbracket_col >= j - 5)
-		    ed_rbracket_col = ed_rbracket_col + 5;
-		if (ed_lbracket_col >= j - 5)
-		    ed_lbracket_col = ed_rbracket_col + 5;
-	    } else if (isUni6(c)) {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 6][0];
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		c = n_getch();
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (ed_rparen_col >= j - 6)
-		    ed_rparen_col = ed_rparen_col + 6;
-		if (ed_lparen_col >= j - 6)
-		    ed_lparen_col = ed_rparen_col + 6;
-		if (ed_rbracket_col >= j - 6)
-		    ed_rbracket_col = ed_rbracket_col + 6;
-		if (ed_lbracket_col >= j - 6)
-		    ed_lbracket_col = ed_rbracket_col + 6;
-	    } else {
-		for (k = BUFSIZE - 1; k > j; k--)
-		    buffer[k][0] = buffer[k - 1][0];
-		buffer[j++][0] = c;
-		display_buffer();
-		reset_paren_bracket_buffer();
-		if (c == '(' || c == ')' || c == '[' || c == ']') {
-		    emphasis_lparen_buffer(count_col_buffer(j - 1));
-		    emphasis_rparen_buffer(count_col_buffer(j - 1));
-		    emphasis_lbracket_buffer(count_col_buffer(j - 1));
-		    emphasis_rbracket_buffer(count_col_buffer(j - 1));
-		} else {
-		    if (ed_rparen_col >= j - 1)
-			ed_rparen_col++;
-		    if (ed_lparen_col >= j - 1)
-			ed_lparen_col++;
-		    if (ed_rbracket_col >= j - 1)
-			ed_rbracket_col++;
-		    if (ed_lbracket_col >= j - 1)
-			ed_lbracket_col++;
-		}
-	    }
-	    ESCMVLEFT(count_col_buffer(j) + left_margin);
-
+            for (k = BUFSIZE - 1; k >= j + width; k--)
+                buffer[k][0] = buffer[k - width][0];
+            buffer[j][0] = c;
+            for (k = 1; k < width; k++)
+                buffer[j + k][0] = n_getch();
+            display_buffer();
+            reset_paren_bracket_buffer();
+            if (c == '(' || c == ')' || c == '[' || c == ']') {
+                emphasis_lparen_buffer(count_col_buffer(j));
+                emphasis_rparen_buffer(count_col_buffer(j));
+                emphasis_lbracket_buffer(count_col_buffer(j));
+                emphasis_rbracket_buffer(count_col_buffer(j));
+            } else {
+                if (ed_rparen_col >= j)
+                    ed_rparen_col += width;
+                if (ed_lparen_col >= j)
+                    ed_lparen_col += width;
+                if (ed_rbracket_col >= j)
+                    ed_rbracket_col += width;
+                if (ed_lbracket_col >= j)
+                    ed_lbracket_col += width;
+            }
+            j += width;
+            ESCMVLEFT(count_col_buffer(j) + left_margin);
+        }
 	}
 	c = n_getch();
 	goto loop;

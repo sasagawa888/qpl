@@ -21,7 +21,9 @@ Variant addresses start at cell_size + 1 and are below variant_max.
 #define VERSION     2.20
 #define HEAPSIZE     5000000
 #define FREESIZE         500
+#ifndef STACKSIZE
 #define STACKSIZE    2000000
+#endif
 #define VARIANTSIZE  2000000
 //#define VARIANTMAX  CELLSIZE + VARIANTSIZE
 #define BIGSIZE 20000000
@@ -1485,7 +1487,10 @@ void close_retired_objects(void);
 int compiled_atom(char *name);
 extern int linked_atoms;
 extern _Atomic int mt_cancel;
+extern int batch_rest;
+int defer_worker_gc(void);
 void exception(int errnum, int ind, int arg, int th);
+_Noreturn void local_stack_overflow(int th);
 void errorcomp(int errnum, int name, int arg);
 void execute(int x);
 void gbc(void);

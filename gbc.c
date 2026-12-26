@@ -86,6 +86,9 @@ void gbcmark(void)
     MARK_CELL(FEND);
     MARK_CELL(UNDEF);
 
+    // The caller waits in batch() while a worker may request collection.
+    markcell(batch_rest);
+
     //mark variable-list
     for (i = 0; i < THREADSIZE; i++) {
 	markcell(variables[i]);
@@ -122,11 +125,11 @@ void gbcmark(void)
     markcell(output_stream);
     markcell(error_stream);
 
-    //mark stack
-    for (i = 0; i < thread_num; i++) {
+    // Thread 0 is the caller. Worker IDs run from 1 through thread_num.
+    for (i = 0; i <= thread_num; i++) {
 	for (j = 0; j < sp[i]; j++) {
 	    if (alpha_variable_p(localstack[j][i]))
-		markcell(variant[localstack[j][i] - cell_size][j]);
+		markcell(variant[localstack[j][i] - cell_size][i]);
 	    else
 		markcell(localstack[j][i]);
 	}
@@ -148,6 +151,12 @@ void gbcsweep(void)
 	}
 	addr++;
     }
+
+    // Work cells are traversed during marking, but never swept. Clear their
+    // visit flags so the next GC follows their references to heap cells.
+    for (int i = 0; i <= thread_num; i++)
+        for (addr = wp_min[i]; addr < wp[i]; addr++)
+            NOMARK_CELL(addr);
 }
 
 void clrcell(int addr)

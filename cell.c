@@ -420,9 +420,9 @@ int makesocket(int sockfd, int type, const char *name, int listenfd)
 //stack
 void push_stack(int x, int th)
 {
-    localstack[sp[th]++][th] = x;
     if (sp[th] >= STACKSIZE)
-	exception(RESOURCE_ERR, NIL, makestr("local stack size"), th);
+	local_stack_overflow(th);
+    localstack[sp[th]++][th] = x;
 }
 
 int pop_stack(int th)

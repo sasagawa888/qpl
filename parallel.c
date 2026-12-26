@@ -798,6 +798,20 @@ int b_dp_notrace(int arglist, int rest, int th)
  * publishing it. Workers return to the FIFO in completion order. */
 static int worker_id[THREADSIZE], pending[THREADSIZE];
 static int any_goal, winner, bindings_map[THREADSIZE];
+// Published with the batch under mutex, unchanged until all workers finish.
+static int batch_size;
+int batch_rest = NIL;
+static _Atomic int full_gc_pending;
+
+int defer_worker_gc(void)
+{
+    if (batch_size <= 1)
+        return 0;
+    // A heap sweep cannot run while another worker is building terms.
+    full_gc_pending = 1;
+    return 1;
+}
+
 static int transfer_term(int x, int from, int to, int *map);
 _Atomic int mt_cancel;
 static pthread_once_t pool_once = PTHREAD_ONCE_INIT;
@@ -887,6 +901,7 @@ int b_mt_create(int arglist, int rest, int th)
     for (int i = 1; i <= count; i++) {
         wp_min[i] = wp_max[i-1];
         wp_max[i] = i == count ? cell_size : wp_min[i] + size;
+        wp[i] = wp_min[i];
         worker_id[i] = mt_queue[i-1] = i;
         if (pthread_create(&mt_para_thread[i], NULL, parallel, &worker_id[i])) {
             stop_workers(i-1);
@@ -968,7 +983,8 @@ static int batch(int goals, int any, int target, int rest, int ind, int th)
     mt_queue_pt -= count;
     memmove(mt_queue + offset, mt_queue + offset + count,
             (mt_queue_pt - offset) * sizeof(*mt_queue));
-    active_thread = count;
+    batch_rest = rest;
+    batch_size = active_thread = count;
     any_goal = any;
     winner = mt_cancel = 0;
     for (int i = 0; i < count; i++) {
@@ -979,6 +995,13 @@ static int batch(int goals, int any, int target, int rest, int ind, int th)
         pthread_cond_wait(&mt_cond_main, &mutex);
     mt_cancel = 0;
     pthread_mutex_unlock(&mutex);
+
+    batch_size = 0;
+    if (full_gc_pending) {
+        full_gc_pending = 0;
+        gbc();
+    }
+    batch_rest = NIL;
 
     int ok = any ? winner != 0 : 1;
     for (int i = 0; i < count; i++) {

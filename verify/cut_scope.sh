@@ -60,4 +60,34 @@ PL
     sed -n 's/^.*answer(/answer(/p' "$ext.log" > "$ext.out"
     diff -u expected "$ext.out" || { cat "$ext.log"; status=1; }
 done
+# The two chains fit separately in 64 slots, but not together. Keep
+# alternatives on both sides of committed/2 while recycling the first chain.
+cat > reclaim.pl <<'PL'
+clibrary($-DLISTSIZE=64 -DOBJSIZE=64$).
+option(a).
+option(b).
+chain(0).
+chain(N) :- N > 0, M is N-1, chain(M).
+committed(X,Y) :- chain(12), option(X), !, chain(12), option(Y).
+outer(A,X,Y) :- option(A), committed(X,Y).
+PL
+"$root/scbm" -r > reclaim.log <<'PL'
+use_module(compiler).
+compile_file('./reclaim.pl').
+halt.
+PL
+test -s reclaim.o || { cat reclaim.log; exit 1; }
+timeout 10 "$root/scbm" -r > answers.log <<'PL'
+['./reclaim.o'].
+outer(A,X,Y),write(answer(A,X,Y)),nl,fail.
+halt.
+PL
+sed -n 's/^.*answer(/answer(/p' answers.log > actual
+cat > expected <<'OUT'
+answer(a,a,a)
+answer(a,a,b)
+answer(b,a,a)
+answer(b,a,b)
+OUT
+diff -u expected actual || { cat answers.log; exit 1; }
 exit "$status"

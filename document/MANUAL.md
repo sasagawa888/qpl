@@ -315,7 +315,12 @@ Deconstruct the structure Struct into its name Name and arity Arity, or construc
 
 ### □ gc(Amount)
 Launch garbage collection.
-When the argument is full, the cells that are no longer needed in the heap area are collected. 
+When the argument is full, the cells that are no longer needed in the heap area are collected.
+
+When `mt_and/1` or `mt_or/1` runs multiple goals, worker requests for
+`gc(full)` are combined into one collection after all workers finish and
+before the caller resumes its remaining goals. A single worker goal, as
+in `mt_prove/2`, performs the collection immediately.
 
 Extension: Providing the atom on as an argument enables message display upon garbage collection. Providing the atom off disables the message.
 
