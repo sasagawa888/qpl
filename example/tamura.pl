@@ -34,7 +34,7 @@ primes(N) :- nat(N),prime(N).
 /*
 ?- [-'example/tamura.pl'].
 yes
-?- primes(N).
+?- nat(N),prime(N).
 N = s(s(0)) ;
 N = s(s(s(0))) ;
 N = s(s(s(s(s(0))))) ;
