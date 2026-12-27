@@ -84,6 +84,35 @@ void close_retired_objects(void)
     }
 }
 
+/* Build a private sequence for a compiled choice point. Both registries
+ * are newest first, but the arities of each predicate are already ordered. */
+static int predicate_answers(int pred, int target, int th)
+{
+    int result = NIL;
+    if (pred == makesys("n_reconsult_predicate")) {
+        if (!wide_variable_p(target) && !atomp(target))
+            exception(ILLEGAL_ARGS, makeind("n_reconsult_predicate", 1, th), target, th);
+        for (int p = reconsult_list; p != NIL; p = cdr(p))
+            result = wcons(car(p), result, th);
+    } else {
+        if (!indicatorp(target) && !wide_variable_p(target))
+            exception(NOT_INDICATOR, makeind("current_predicate", 1, th), target, th);
+        for (int p = predicates; p != NIL; p = cdr(p)) {
+            int next = result, tail = NIL;
+            for (int a = GET_ARITY(car(p)); a != NIL; a = cdr(a)) {
+                int item = wlist3(SLASH, car(p), car(a), th);
+                int node = wcons(item, next, th);
+                if (tail == NIL)
+                    result = node;
+                else
+                    SET_CDR(tail, node);
+                tail = node;
+            }
+        }
+    }
+    return result;
+}
+
 void dynamic_link(int x, int library)
 {
     char str[256] = { "./" };
@@ -170,6 +199,11 @@ void dynamic_link(int x, int library)
     void (*init_tail)(int (*)(int, int)) = dlsym(hmod, "init_deref_tail");
     if (init_tail)
         init_tail(deref_tail);
+
+    void (*init_answers)(int (*)(int, int, int)) =
+        dlsym(hmod, "init_predicate_answers");
+    if (init_answers)
+        init_answers(predicate_answers);
 
     //argument-0 type
     init_f0(CHECKGBC_IDX, (tpred) checkgbc);

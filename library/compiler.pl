@@ -1109,6 +1109,9 @@ gen_nondet_body1((!,Y),A,M,N,H,P,V,T,C) :-
 
 
 % call 
+gen_nondet_body1((X,Y),A,M,N,H,P,V,T,C) :-
+    enumerating_builtin(X),!,
+    gen_nondet_body1((call(X),Y),A,M,N,H,P,V,T,C).
 gen_nondet_body1((call(X),Y),A,M,N,H,P,V,T,C) :-
     gen_label([P,A,M,N,join]),
     gen_nondet_body_argument(X,V),
@@ -1156,6 +1159,7 @@ gen_meta_call :-
     write('call_flag[th] = 0;'),nl,
     write('goto loop;'),nl,
     write('case(BUILTIN):'),nl,
+    gen_enumerator_dispatch,
     write('case(DET):'),nl,
     write('case(TAIL):'),nl,
     write('if(Sget_choice(th) != 0) goto allfail;'),nl,
@@ -1176,6 +1180,25 @@ gen_meta_call :-
     write('default: goto allfail;'),nl,
     write('}'),nl.
 
+
+% Finite, read-only unary enumerators. Use the same dispatch for direct
+% calls, disjunctions and call/1. Other builtins retain their fast path.
+enumerator_name(P) :- functor(n_reconsult_predicate(_),P,1).
+enumerator_name(P) :- functor(current_predicate(_),P,1).
+
+enumerating_builtin(X) :-
+    functor(X,P,1),
+    enumerator_name(P),
+    n_property(X,builtin).
+
+gen_enumerator_dispatch :-
+    enumerator_name(P),
+    n_findatom(P,builtin,Num),
+    write('if(Jget_pred(callpred)=='),write(Num),write(' && Jlength(Jget_arg(callpred))==1){'),nl,
+    write('if(Senumerate(callpred,th)) goto success;'),nl,
+    write('goto allfail;}'),nl,
+    fail.
+gen_enumerator_dispatch.
 
 % builtin
 gen_nondet_body1((X,Y),A,M,N,H,P,V,T,C) :-
@@ -1447,6 +1470,9 @@ gen_disj_body((!,Y),A,M,N,H,P,V,D,C) :-
 
 
 % call  
+gen_disj_body((X,Y),A,M,N,H,P,V,D,C) :-
+    enumerating_builtin(X),!,
+    gen_disj_body((call(X),Y),A,M,N,H,P,V,D,C).
 gen_disj_body((call(X),Y),A,M,N,H,P,V,D,C) :-
     gen_label([P,A,M,N,D,join]),
     gen_nondet_body_argument(X,V),
@@ -2580,7 +2606,8 @@ det_pass1(X) :-
 
 
 det_builtin(X,_) :-
-    n_property(X,builtin).
+    n_property(X,builtin),
+    not(enumerating_builtin(X)).
 
 
 

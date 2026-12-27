@@ -1128,6 +1128,39 @@ static inline void Sset_state(int th)
 }
 
 
+static fn3 predicate_answers_fn;
+
+void init_predicate_answers(fn3 fn) {
+    predicate_answers_fn = fn;
+}
+
+/* The choice is the current answer cell. Zero starts a fresh enumeration.
+ * Srelease restores bindings before a retry and resets later choices. */
+static inline int Senumerate(int goal, int th)
+{
+    int answers = Sget_choice(th);
+    int target = Jcar(Jget_arg(goal));
+    if (answers == NIL) {
+        if (!predicate_answers_fn) {
+            Jerrorcomp(RESOURCE_ERR, Jmakestr("SCBM runtime lacks predicate enumeration"), NIL);
+            return 0;
+        }
+        answers = predicate_answers_fn(Jget_pred(goal), target, th);
+        Sset_state(th); /* Keep the answer cells below the retry work pointer. */
+    } else {
+        answers = Jcdr(answers);
+    }
+    while (answers != NIL) {
+        if (Junify(target, Jcar(answers), th) == YES) {
+            proof_obj[Sentity(pc[th],th)][CHOICE_SCBM][th] = answers;
+            return 1;
+        }
+        Srelease_head(th);
+        answers = Jcdr(answers);
+    }
+    return 0;
+}
+
 static inline int Sinc_proof(int th)
 {
     proof[th]++;
