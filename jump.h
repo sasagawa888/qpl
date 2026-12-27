@@ -1028,6 +1028,15 @@ static inline int Smake_det(void* x, int n, int th)
 
 
 
+// A failed head has not changed the proof sequence.
+static inline void Srelease_head(int th)
+{
+    int e = Sentity(pc[th],th);
+    Junbind(proof_obj[e][SP_SCBM][th], th);
+    Jset_ac(proof_obj[e][AC_SCBM][th], th);
+    Jset_wp(proof_obj[e][WP_SCBM][th], th);
+}
+
 static inline void Srelease(int th)
 {
     // A cut can splice out later goals. Restore them on clause retry.
@@ -1044,10 +1053,7 @@ static inline void Srelease(int th)
             x = next;
         }
     }
-    Junbind(proof_obj[blist[pc[th]][th].entity][SP_SCBM][th], th);
-    Jset_ac(proof_obj[blist[pc[th]][th].entity][AC_SCBM][th] ,th);
-    Jset_wp(proof_obj[blist[pc[th]][th].entity][WP_SCBM][th] ,th);
-   
+    Srelease_head(th);
 }
 
 

@@ -654,21 +654,15 @@ gen_SCBM_function2 :-
     fail.
 gen_SCBM_function2.
 
-gen_initial_state(N) :-
-    N == 0,
-    !,
-    write('Sset_state(th);').
-gen_initial_state(_).
-
-% Clause zero just saved the current state. Only retries need restoration.
-gen_clause_release(0) :- !.
-gen_clause_release(_) :- write('Srelease(th);'),nl.
+% Dispatch on backtracking must also restore the continuation.
+gen_clause_entry(0) :- !, write('Sset_state(th);').
+gen_clause_entry(_) :- write('Srelease(th);').
 
 gen_clause_switch(P,A,M,M) :- !.
 gen_clause_switch(P,A,N,M) :-
     n_atom_convert(P,P1),
     write('case '),write(N),write(':'),
-    gen_initial_state(N),
+    gen_clause_entry(N),
     write('goto '),write(P1),write('_'),write(A),write('_'),write(N),write(';'),nl,
     N1 is N+1,
     gen_clause_switch(P,A,N1,M).
@@ -683,18 +677,18 @@ gen_SCBM_function3.
 gen_SCBM_function31(P,A,[],N) :- 
     n_atom_convert(P,P1),
     write(P1),write('_'),write(A),write('_'),write(N),write(':'),nl,
-    write('Srelease(th);'),nl,
     write('goto allfail;'),nl,nl,!.
 gen_SCBM_function31(P,A,[C|Cs],N) :-
     n_atom_convert(P,P1),
     write(P1),write('_'),write(A),write('_'),write(N),write(':'),nl,
     N1 is N+1,
     gen_var_assign(1,A),!,
-    gen_clause_release(N),
     n_variable_convert(C,X),
     n_generate_variable(X,V),
     gen_list_prefix(N,X,Cs,P,A),!,
     gen_a_nondet_clause(X,A,N,P,V),
+    % Only a failed head falls through to the next label.
+    write('Srelease_head(th);'),nl,
     gen_SCBM_function31(P,A,Cs,N1).
 
 % Consume a deterministic prefix without changing the caller's saved goal.

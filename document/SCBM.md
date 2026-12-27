@@ -219,8 +219,8 @@ append_3:
 Sinc_proof(th);
 switch (clause) {
 case 0: Sset_state(th); goto append_3_0;
-case 1: goto append_3_1;
-case 2: goto append_3_2;
+case 1: Srelease(th); goto append_3_1;
+case 2: Srelease(th); goto append_3_2;
 default: goto allfail;
 }
 ```
@@ -248,7 +248,6 @@ append_3_0:
 arg1 = Jcar(arglist);
 arg2 = Jnth(arglist, 2);
 arg3 = Jnth(arglist, 3);
-Srelease(th);
 varYs = Jmakevariant(th);
 Sinc_choice(th);
 
@@ -257,9 +256,10 @@ if (Junify_nil(arg1, th) == YES &&
     Junify_var(arg3, varYs, th) == YES) {
     goto success;
 }
+Srelease_head(th);
 ```
 
-`Srelease` restores the working state associated with trying the clause. A fresh variable representing `Ys` is created, and the three arguments are unified with the clause head.
+The first clause starts from the saved state. A fresh variable representing `Ys` is created, and the three arguments are unified with the clause head.
 
 For the query:
 
@@ -283,7 +283,6 @@ append([X|Xs], Ys, [X|Zs]) :-
 The generated code creates fresh variables:
 
 ```c
-Srelease(th);
 varXs = Jmakevariant(th);
 varYs = Jmakevariant(th);
 varX  = Jmakevariant(th);
@@ -735,7 +734,7 @@ The `Ssave_arg` / `Sget_arg` asymmetry is deliberate in this implementation: the
 
 ### A.6. State checkpoints and release
 
-**`Sset_state(int th)`** saves three values into the current object's fields:
+**`Sset_state(int th)`** saves the proof allocation pointers `lp` and `op` in the retry fields and records the working state:
 
 ```c
 SP_SCBM = Jget_sp(th);
@@ -743,7 +742,7 @@ AC_SCBM = Jget_ac(th);
 WP_SCBM = Jget_wp(th);
 ```
 
-**`Srelease(int th)`** restores the corresponding execution state:
+**`Srelease_head(int th)`** undoes a failed head match before falling through to the next clause or final failure:
 
 ```c
 Junbind(saved_SP, th);
@@ -751,7 +750,7 @@ Jset_ac(saved_AC, th);
 Jset_wp(saved_WP, th);
 ```
 
-The binding undo, allocation/argument counter, and working-area restoration here are **separate from** proof-sequence allocation-pointer restoration. Specifically, `Srelease` does not modify `lp[th]` or `op[th]`. Those pointers are reset by the `FIRST` restoration branches of the backtracking functions in this code. `Srelease` assumes the current object's saved checkpoint is valid.
+Head matching leaves the proof sequence intact. On backtracking, the clause dispatch instead calls **`Srelease(int th)`** before jumping to a retry label. For a nonzero choice it restores `lp` and `op`, reconnects the sequence using `original_back`, and resets subsequent nondeterministic choices. It then calls `Srelease_head` to restore the working state.
 
 ### A.7. Backtracking and proof-sequence restoration
 

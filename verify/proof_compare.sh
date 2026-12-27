@@ -12,6 +12,9 @@ guarded([X|Xs],Y,R) :- X =< Y, !, guarded(Xs,Y,R).
 guarded([_|_],_,fallback).
 guarded([],_,done).
 guarded_choice(Y,R) :- choice(Y), guarded([1,2],Y,R).
+partial(bound,wrong) :- !.
+partial(ok,right) :- !.
+partial(extra,right).
 choice(1).
 choice(2).
 letter(a).
@@ -33,6 +36,8 @@ halt.
 PL
 test -s proof.o || { cat build.log; exit 1; }
 cat > expected <<'OUT'
+answer(partial,1,ok)
+answer(partial,2,ok)
 answer(1,a,p)
 answer(1,a,q)
 answer(1,b,p)
@@ -59,6 +64,7 @@ status=0
 for ext in pl o; do
     "$root/scbm" -r > "$ext.log" <<PL
 reconsult('./proof.$ext').
+choice(X),partial(Y,right),write(answer(partial,X,Y)),nl,fail.
 triple(X,Y,Z),write(answer(X,Y,Z)),nl,fail.
 pruned(X,Y),write(answer(X,Y)),nl,fail.
 retry(X),write(answer(X)),nl,fail.
