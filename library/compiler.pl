@@ -1928,12 +1928,57 @@ e.g. [3,14,A,foo(2)]
 */
 gen_argument([]) :-
     write('NIL').
+gen_argument([X,Y]) :- !,
+    write('Jwlist2('),
+    gen_a_argument(X),
+    write(','),
+    gen_a_argument(Y),
+    write(',th)').
+gen_argument([X,Y,Z]) :- !,
+    write('Jwlist3('),
+    gen_a_argument(X),
+    write(','),
+    gen_a_argument(Y),
+    write(','),
+    gen_a_argument(Z),
+    write(',th)').
 gen_argument([X|Xs]) :-
-	write('Jwcons('),
+    write('Jwcons('),
     gen_a_argument(X),
     write(','),
     gen_argument(Xs),
     write(',th)').
+
+% The functor occupies the first cell of a compound term.
+gen_term_cells(Kind,F,[X]) :- !,
+    write('Jwlist2('),
+    gen_term_symbol(Kind,F),
+    write(','),
+    gen_a_argument(X),
+    write(',th)').
+gen_term_cells(Kind,F,[X,Y]) :- !,
+    write('Jwlist3('),
+    gen_term_symbol(Kind,F),
+    write(','),
+    gen_a_argument(X),
+    write(','),
+    gen_a_argument(Y),
+    write(',th)').
+gen_term_cells(Kind,F,Args) :-
+    write('Jwcons('),
+    gen_term_symbol(Kind,F),
+    write(','),
+    gen_argument(Args),
+    write(',th)').
+
+gen_term_symbol(index,A) :- !,
+    write(A).
+gen_term_symbol(Kind,F) :-
+    write(Kind),
+    write('("'),
+    write(F),
+    write('")').
+
 /*
 generate one argument
 there are all type of prolog object
@@ -2002,28 +2047,16 @@ gen_a_argument(X) :-
     n_defined_predicate(X),
     X =.. [Y|Z],
     n_dynamic_predicate(Y),
-    write('Jwcons(Jmakepred("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakepred',Y,Z).
 gen_a_argument(X) :-
     n_defined_predicate(X),
     X =.. [Y|Z],
     n_imported_predicate(Y),
-    write('Jwcons(Jmakepred("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakepred',Y,Z).
 gen_a_argument(X) :-
     n_defined_predicate(X),
     X =.. [Y|Z],
-    write('Jwcons(Jmakecomp("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakecomp',Y,Z).
 gen_a_argument(X) :-
     n_property(X,predicate),
     functor(X,Y,0),
@@ -2033,11 +2066,7 @@ gen_a_argument(X) :-
 gen_a_argument(X) :-
     n_property(X,predicate),
     X =.. [Y|Z],
-    write('Jwcons(Jmakepred("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakepred',Y,Z).
 gen_a_argument(X) :-
     n_property(X,builtin),
     functor(X,Y,0),
@@ -2047,11 +2076,7 @@ gen_a_argument(X) :-
     n_property(X,builtin),
     X =.. [Y|Z],
     n_findatom(Y,builtin,A),
-	write('Jwcons('),
-    write(A),
-    write(','),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells(index,A,Z).
 gen_a_argument(X) :-
     n_property(X,compiled),
     functor(X,Y,0),
@@ -2061,11 +2086,7 @@ gen_a_argument(X) :-
     n_property(X,compiled),
     X =.. [Y|Z],
     n_findatom(Y,compiled,A),
-    write('Jwcons('),
-    write(A),
-    write(','),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells(index,A,Z).
 gen_a_argument(X) :-
     n_property(X,operation),
     functor(X,Y,0),
@@ -2075,11 +2096,7 @@ gen_a_argument(X) :-
     n_property(X,operation),
     X =.. [Y|Z],
     n_findatom(Y,operator,A),
-	write('Jwcons('),
-    write(A),
-    write(','),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells(index,A,Z).
 %predicate indicator  e.g. foo/1
 gen_a_argument(A/B) :-
     atom(A),
@@ -2098,19 +2115,11 @@ gen_a_argument(X) :-
 gen_a_argument(X) :-
     n_property(X,function),
     X =.. [F|Z],
-	write('Jwcons(Jmakefun("'),
-    write(F),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakefun',F,Z).
 gen_a_argument(X) :-
     n_defined_userop(X),
     X =.. [Y|Z],
-    write('Jwcons(Jmakecomp("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakecomp',Y,Z).
 gen_a_argument(X) :-
     n_property(X,userop),
     functor(X,_,0),
@@ -2120,11 +2129,7 @@ gen_a_argument(X) :-
 gen_a_argument(X) :-
     n_property(X,userop),
     X =.. [Y|Z],
-	write('Jwcons(Jmakeuser("'),
-    write(Y),
-    write('"),'),
-    gen_argument(Z),
-    write(',th)').
+    gen_term_cells('Jmakeuser',Y,Z).
 gen_a_argument(X) :-
 	atom(X),
     write('Jmakeconst("'),

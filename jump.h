@@ -399,8 +399,7 @@ static inline int Jwork_available(int th, int count) {
     return Jwp_max && Jwp[th] + count < Jwp_max[th];
 }
 
-static inline int Jwork_cell(int x, int y, int aux, int th) {
-    int addr = Jwp[th]++;
+static inline int Jinit_work_cell(int addr, int x, int y, int aux) {
     cell *c = &Jheap[addr];
     c->tag = STRUCT;
     c->val.car.intnum = x;
@@ -408,6 +407,10 @@ static inline int Jwork_cell(int x, int y, int aux, int th) {
     c->aux = aux;
     c->arity = UNBIND;
     return addr;
+}
+
+static inline int Jwork_cell(int x, int y, int aux, int th) {
+    return Jinit_work_cell(Jwp[th]++, x, y, aux);
 }
 
 static inline int Jwlist1(int x, int th) {
@@ -559,8 +562,10 @@ static inline int Jwcons(int x, int y, int th) {
 static inline int Jwlist2(int x, int y, int th) {
     if (!Jwork_available(th, 2))
         return f3[WLIST2_IDX](x, y,th);
-    int tail = Jwork_cell(y, NIL, 0, th);
-    return Jwork_cell(x, tail, 0, th);
+    int base = Jwp[th];
+    Jwp[th] = base + 2;
+    Jinit_work_cell(base, y, NIL, 0);
+    return Jinit_work_cell(base + 1, x, base, 0);
 }
 
 
@@ -704,9 +709,11 @@ static inline int Jcallsubr(int x, int y, int z, int th) {
 static inline int Jwlist3(int x, int y, int z, int th) {
     if (!Jwork_available(th, 3))
         return f5[WLIST3_IDX](x, y, z, th);
-    int tail = Jwork_cell(z, NIL, 0, th);
-    tail = Jwork_cell(y, tail, 0, th);
-    return Jwork_cell(x, tail, 0, th);
+    int base = Jwp[th];
+    Jwp[th] = base + 3;
+    Jinit_work_cell(base, z, NIL, 0);
+    Jinit_work_cell(base + 1, y, base, 0);
+    return Jinit_work_cell(base + 2, x, base + 1, 0);
 }
 
 
