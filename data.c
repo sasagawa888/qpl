@@ -93,6 +93,7 @@ int wcons(int car, int cdr, int th)
 	exception(RESOURCE_ERR, NIL, makestr("wcons "), th);
     }
     SET_TAG(addr, STRUCT);
+    heap[addr].dynamic_declared = 0;
     SET_CAR(addr, car);
     SET_CDR(addr, cdr);
     SET_AUX(addr, 0);
@@ -1792,26 +1793,30 @@ int revderef1(int x, int th)
 int unify(int x, int y, int th)
 {
     int x1, y1;
+    int xv, yv;
 
     if (nullp(x) && nullp(y))
 	return (YES);
     else if (anonymousp(x) || anonymousp(y))
 	return (YES);
-    else if (variablep(x) && !variablep(y)) {
+
+    xv = variablep(x);
+    yv = variablep(y);
+    if (xv && !yv) {
 	x1 = deref1(x, th);
 	if (x1 == x) {
 	    bindsym(x, y, th);
 	    return (YES);
 	} else
 	    return (unify(x1, y, th));
-    } else if (!variablep(x) && variablep(y)) {
+    } else if (!xv && yv) {
 	y1 = deref1(y, th);
 	if (y1 == y) {
 	    bindsym(y, x, th);
 	    return (YES);
 	} else
 	    return (unify(x, y1, th));
-    } else if (variablep(x) && variablep(y)) {
+    } else if (xv && yv) {
 	x1 = deref1(x, th);
 	y1 = deref1(y, th);
 	if (variablep(x1) && variablep(y1)) {
@@ -1847,13 +1852,12 @@ int unify(int x, int y, int th)
 	return (NO);
     else if (!nullp(x) && nullp(y))
 	return (NO);
-    else if (structurep(x) && !structurep(y))
+
+    int xs = structurep(x);
+    if (xs != structurep(y))
 	return (NO);
-    else if (!structurep(x) && structurep(y))
-	return (NO);
-    else if (listp(x) && !listp(y))
-	return (NO);
-    else if (!listp(x) && listp(y))
+    /* NIL was handled above. Only structures can be nonempty lists. */
+    if (xs && (GET_AUX(x) == LIST) != (GET_AUX(y) == LIST))
 	return (NO);
     else if (unify(car(x), car(y), th) == YES
 	     && unify(cdr(x), cdr(y), th) == YES)
@@ -2248,7 +2252,7 @@ int unify_nil(int x, int th)
 
     /* Handle an ordinary variable. */
     if (IS_ALPHA(x)) {
-        x1 = deref1(x, th);
+        x1 = follow_binding(x, th);
 
         if (IS_ALPHA(x1)) {
             if (variant[x1 - cell_size][th] == UNBIND) {
@@ -2267,7 +2271,7 @@ int unify_nil(int x, int th)
 
     /* Handle an atom-variable. */
     if (atom_variable_p(x)) {
-        x1 = deref(x, th);
+        x1 = follow_binding(x, th);
 
         if (atom_variable_p(x1)) {
             bindsym(x1, NIL, th);

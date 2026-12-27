@@ -1069,6 +1069,30 @@ static inline int Sget_choice(int th)
 	return(proof_obj[blist[pc[th]][th].entity][CHOICE_SCBM][th]);
 }
 
+/* Match first_key/3 in compiler.pl. A negative key requests normal dispatch. */
+static inline int Jfirst_key(int x, int th)
+{
+    if (!Jheap || !Jcell_size) return -1;
+    while (Jvariant && x > Jcell_size && x < Jvariant_max) {
+        x = Jvariant[x - Jcell_size][th];
+        if (x == UNBIND) return -1;
+    }
+    if (x == NIL || !Jstructurep(x) || Jlistp(x)) return -1;
+    int f = Jcar(x);
+    if (f == NIL || !Jatomp(f)) return -1;
+    const unsigned char *s = (const unsigned char *)Jgetname(f);
+    if (!s) return -1;
+    int key = 0;
+    while (*s) key = (key * 33 + *s++) % 65521;
+    return key;
+}
+
+/* The selected head's Sinc_choice advances to the existing exhaustion case. */
+static inline void Sonly_choice(int count, int th)
+{
+    proof_obj[Sentity(pc[th],th)][CHOICE_SCBM][th] = count - 1;
+}
+
 
 static inline void Sinc_choice(int th)
 {

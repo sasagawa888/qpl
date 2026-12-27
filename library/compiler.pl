@@ -670,17 +670,64 @@ gen_clause_switch(P,A,N,M) :-
 gen_SCBM_function3 :-
     (type(P,A,nondet);type(P,A,halt)),
     n_clause_with_arity(P,A,C),
-    gen_SCBM_function31(P,A,C,0),
+    first_index(P,A,C,Keys,Count),
+    gen_SCBM_function31(P,A,C,0,Keys,Count),
     fail.
 gen_SCBM_function3.
 
-gen_SCBM_function31(P,A,[],N) :- 
+% Index only large static predicates with a unique key for every head.
+% A duplicate name or hash collision keeps the original clause order.
+first_index(P,A,C,Keys,Count) :-
+    A > 0, C = [_,_,_,_,_,_,_,_|_], not(n_dynamic_predicate(P)),
+    first_keys(C,[],Keys), length(Keys,Count), !.
+first_index(_,_,_,[],0).
+
+first_keys([],_,[]).
+first_keys([C|Cs],Seen,[K|Ks]) :-
+    index_head(C,H), H =.. [_,X|_],
+    compound(X), not(list(X)), functor(X,F,N), N > 0,
+    atom_codes(F,Codes), first_key(Codes,0,K),
+    not(member(K,Seen)),
+    first_keys(Cs,[K|Seen],Ks).
+
+index_head((H :- _),H) :- !.
+index_head(H,H).
+
+% Jfirst_key hashes bytes. Restrict generated keys to ASCII names.
+first_key([],K,K).
+first_key([C|Cs],H,K) :-
+    C > 0, C < 128, H1 is (H*33+C) mod 65521,
+    first_key(Cs,H1,K).
+
+gen_first_index([],_,_,_).
+gen_first_index([K|Ks],P,A,Count) :-
+    write('i = Jfirst_key(Jcar(arglist),th);'),nl,
+    write('if (i >= 0) {'),nl,
+    write('Sonly_choice('),write(Count),write(',th);'),nl,
+    write('switch(i){'),nl,
+    write('case '),write(K),write(': break;'),nl,
+    gen_first_cases(Ks,P,A,1),
+    write('default: goto allfail;'),nl,
+    write('}}'),nl.
+
+gen_first_cases([],_,_,_).
+gen_first_cases([K|Ks],P,A,N) :-
+    write('case '),write(K),write(': goto '),
+    write(P),write('_'),write(A),write('_'),write(N),write(';'),nl,
+    N1 is N+1, gen_first_cases(Ks,P,A,N1).
+
+gen_index_failure(0) :- !.
+gen_index_failure(Count) :-
+    write('if (Sget_choice(th) == '),write(Count),write(') goto allfail;'),nl.
+
+gen_SCBM_function31(P,A,[],N,_,_) :-
     n_atom_convert(P,P1),
     write(P1),write('_'),write(A),write('_'),write(N),write(':'),nl,
     write('goto allfail;'),nl,nl,!.
-gen_SCBM_function31(P,A,[C|Cs],N) :-
+gen_SCBM_function31(P,A,[C|Cs],N,Keys,Count) :-
     n_atom_convert(P,P1),
     write(P1),write('_'),write(A),write('_'),write(N),write(':'),nl,
+    gen_first_index(Keys,P1,A,Count),
     N1 is N+1,
     gen_var_assign(1,A),!,
     n_variable_convert(C,X),
@@ -689,7 +736,8 @@ gen_SCBM_function31(P,A,[C|Cs],N) :-
     gen_a_nondet_clause(X,A,N,P,V),
     % Only a failed head falls through to the next label.
     write('Srelease_head(th);'),nl,
-    gen_SCBM_function31(P,A,Cs,N1).
+    gen_index_failure(Count),
+    gen_SCBM_function31(P,A,Cs,N1,[],Count).
 
 % Consume a deterministic prefix without changing the caller's saved goal.
 % Only compare already known integers. Otherwise use the normal clause order.
