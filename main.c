@@ -709,7 +709,7 @@ int prove(int goal, int bindings, int rest, int th)
     }
 
 
-    if (nest > 40000) {
+    if (nest > 29000) {
 	exception(RESOURCE_ERR, NIL, makestr("prove recursion over max"),
 		  th);
     }

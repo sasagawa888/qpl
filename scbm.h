@@ -22,9 +22,9 @@ Variant addresses start at cell_size + 1 and are below variant_max.
 #define HEAPSIZE     5000000
 #define FREESIZE         500
 #ifndef STACKSIZE
-#define STACKSIZE    2000000
+#define STACKSIZE    3000000
 #endif
-#define VARIANTSIZE  2000000
+#define VARIANTSIZE  3000000
 //#define VARIANTMAX  CELLSIZE + VARIANTSIZE
 #define BIGSIZE 20000000
 #define NTTBASE 1000
