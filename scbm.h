@@ -18,7 +18,7 @@ Heap starts at 0 and ends at HEAPSIZE.
 Work starts at HEAPSIZE + 1 with cell_size as the exclusive limit.
 Variant addresses start at cell_size + 1 and are below variant_max.
 */
-#define VERSION     2.20
+#define VERSION     2.22
 #define HEAPSIZE     5000000
 #define FREESIZE         500
 #ifndef STACKSIZE
