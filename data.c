@@ -1871,7 +1871,7 @@ int unify_gen(int x, int y, int th)
     int xv, yv;
 
     for (;;) {
-        if (nullp(x) && nullp(y))
+        if (x == y)
             return YES;
 
         if (anonymousp(x) || anonymousp(y))
@@ -1882,7 +1882,7 @@ int unify_gen(int x, int y, int th)
 
         /* variable - nonvariable */
         if (xv && !yv) {
-            x1 = deref1(x, th);
+            x1 = follow_binding(x, th);
 
             if (x1 == x) {
                 bindsym(x, y, th);
@@ -1895,7 +1895,7 @@ int unify_gen(int x, int y, int th)
 
         /* nonvariable - variable */
         if (!xv && yv) {
-            y1 = deref1(y, th);
+            y1 = follow_binding(y, th);
 
             if (y1 == y) {
                 bindsym(y, x, th);
@@ -1908,22 +1908,17 @@ int unify_gen(int x, int y, int th)
 
         /* variable - variable */
         if (xv && yv) {
-            x1 = deref1(x, th);
-            y1 = deref1(y, th);
+            x1 = follow_binding(x, th);
+            y1 = follow_binding(y, th);
 
             xv = variablep(x1);
             yv = variablep(y1);
 
             if (xv && yv) {
-                if (x1 == y1 || x == y1 ||
-                    x1 == y || x == y)
+                if (x1 == y1)
                     return YES;
 
-                if (x != y)
-                    bindsym(x1, y1, th);
-                else
-                    bindsym(x1, makevariant(th), th);
-
+                bindsym(x1, y1, th);
                 return YES;
             }
 
@@ -1942,22 +1937,19 @@ int unify_gen(int x, int y, int th)
             continue;
         }
 
-        /* constants */
-        if (constantp(x) && constantp(y))
+        /* Both terms are nonvariables. */
+        int xs = structurep(x);
+        int ys = structurep(y);
+        if (xs != ys)
+            return NO;
+        if (!xs)
             return eqlp(x, y) ? YES : NO;
 
-        /* strings */
-        if (stringp(x) && stringp(y))
-            return streqp(x, y) ? YES : NO;
-
-        /* incompatible types */
-        if (nullp(x) != nullp(y))
+        /* Two empty lists already matched at x == y. */
+        if (nullp(x) || nullp(y))
             return NO;
 
-        if (structurep(x) != structurep(y))
-            return NO;
-
-        if (listp(x) != listp(y))
+        if ((GET_AUX(x) == LIST) != (GET_AUX(y) == LIST))
             return NO;
 
         /* compound terms */
