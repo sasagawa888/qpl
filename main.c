@@ -1,4 +1,4 @@
-/* SCBM-Prolog
+/* Quick-Prolog
 written by kenichi sasagawa 2016/8~
 */
 
@@ -320,6 +320,20 @@ int main(int argc, char *argv[])
     const char *options = "c:s:m:rhavnlf";
     int requested_size = DEFAULT_CELL_SIZE;
 
+    // Export the same root to the Prolog loader and the compiler's GCC process.
+    const char *root = getenv("QPL_HOME");
+    if (!root || !*root) {
+        const char *home = getenv("HOME");
+        char local[STRSIZE];
+        int len = snprintf(local, sizeof(local), "%s/qpl", home ? home : "");
+        root = home && len > 0 && len < sizeof(local) && access(local, X_OK) == 0
+            ? local : QPL_SHAREDIR;
+        if (setenv("QPL_HOME", root, 1) != 0) {
+            perror("QPL_HOME");
+            return EXIT_FAILURE;
+        }
+    }
+
     // Resolve memory size before initialization, even when -m follows -c or -s.
     opterr = 0;
     while ((ch = getopt(argc, argv, options)) != -1) {
@@ -369,7 +383,7 @@ int main(int argc, char *argv[])
 	    repl_flag = 0;
 	    break;
 	case 'v':
-	    printf("SCBM-Prolog Ver %1.2f \n", VERSION);
+	    printf("Quick-Prolog Ver %1.2f \n", VERSION);
 	    exit(EXIT_SUCCESS);
 	case 'h':
 	    usage();
@@ -377,7 +391,7 @@ int main(int argc, char *argv[])
 	case 'm':
 	    break;
 	case 'n':
-	    printf("SCBM-Prolog runs with network mode.\n");
+	    printf("Quick-Prolog runs with network mode.\n");
 	    child_flag = 1;
 	    init_parent();
 	    init_creceiver();
@@ -398,7 +412,7 @@ int main(int argc, char *argv[])
     }
 
     if (init_flag) {
-	printf("SCBM-Prolog Ver %1.2f [%dM cells]\n", VERSION,
+	printf("Quick-Prolog Ver %1.2f [%dM cells]\n", VERSION,
 	       cell_size / 1000000);
 	init_flag = 0;
     }

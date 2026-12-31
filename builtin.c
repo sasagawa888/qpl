@@ -4824,68 +4824,16 @@ int b_rename(int arglist, int rest, int th)
 
 char *prolog_file_name(char *name)
 {
-    int n, i;
     static char str[STRSIZE];
+    const char *root = getenv("QPL_HOME");
+    const char *base = strrchr(name, '/');
+    const char *suffix = strchr(base ? base + 1 : name, '.') ? "" : ".pl";
 
-    const char *env_home = getenv("SCBM_HOME");
-    const char *home = getenv("HOME");
-
-    /* 0 relative path */
-    strcpy(str, name);
-    n = strlen(str);
-    if ((str[0] == '.' && str[1] == '/') ||
-	(str[0] == '.' && str[1] == '.' && str[2] == '/')) {
-	for (i = 2; i < n; i++) {
-	    if (str[i] == '.')
-		goto exit0;
-	}
-	strcat(str, ".pl");
-      exit0:
-	return (str);
-    }
-
-    /* 1. exist $NPROLOG_HOME */
-    if (env_home) {
-	strcpy(str, env_home);
-	strcat(str, "/");
-	strcat(str, name);
-	n = strlen(str);
-	for (i = 0; i < n; i++) {
-	    if (str[i] == '.')
-		goto exit1;
-	}
-	strcat(str, ".pl");
-      exit1:
-	return (str);
-    }
-
-    /* 2. exist $HOME */
-    if (home) {
-	strcpy(str, home);
-	strcat(str, "/scbm/");
-	strcat(str, name);
-	n = strlen(str);
-	for (i = 0; i < n; i++) {
-	    if (str[i] == '.')
-		goto exit2;
-	}
-	strcat(str, ".pl");
-      exit2:
-	return (str);
-    }
-
-    /* absuolute path */
-    strcpy(str, name);
-    n = strlen(str);
-
-    for (i = 0; i < n; i++) {
-	if (str[i] == '.')
-	    goto exit3;
-    }
-    strcat(str, ".pl");
-  exit3:
-    return (str);
-
+    if (!root || name[0] == '/' || !strncmp(name, "./", 2) || !strncmp(name, "../", 3))
+        snprintf(str, sizeof(str), "%s%s", name, suffix);
+    else
+        snprintf(str, sizeof(str), "%s/%s%s", root, name, suffix);
+    return str;
 }
 
 int b_edit(int arglist, int rest, int th)

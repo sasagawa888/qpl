@@ -128,19 +128,19 @@ gcc_options(_,Base,Base).
 
 invoke_gcc(X) :-
     write(user_output,'invoke GCC'),nl(user_output),
-    gcc_command(X,'gcc -O3 -w -flto -shared -fPIC -I$HOME/scbm -o ',Cfile,Gen), !,
+    gcc_command(X,'gcc -O3 -w -flto -shared -fPIC -I"$QPL_HOME" -o ',Cfile,Gen), !,
     shell(Gen),
     atom_concat('rm ',Cfile,Del),
     shell(Del).
 
 invoke_gcc_not_remove(X) :-
     write(user_output,'invoke GCC'),nl(user_output),
-    gcc_command(X,'gcc -O3 -w -flto -shared -fPIC -I$HOME/scbm -o ',_,Gen), !,
+    gcc_command(X,'gcc -O3 -w -flto -shared -fPIC -I"$QPL_HOME" -o ',_,Gen), !,
     shell(Gen).
 
 invoke_gcc_perf(X) :-
     write(user_output,'invoke GCC for perf'),nl(user_output),
-    gcc_command(X,'gcc -O3 -g -fno-omit-frame-pointer -w -flto -shared -fPIC -I$HOME/scbm -o ',_,Gen), !,
+    gcc_command(X,'gcc -O3 -g -fno-omit-frame-pointer -w -flto -shared -fPIC -I"$QPL_HOME" -o ',_,Gen), !,
     shell(Gen).
 
 /*

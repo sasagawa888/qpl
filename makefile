@@ -18,13 +18,13 @@ CURSES_CFLAGS := $(shell command -v ncursesw6-config >/dev/null 2>&1 && ncursesw
 CURSES_LIBS   := $(shell command -v ncursesw6-config >/dev/null 2>&1 && ncursesw6-config --libs || echo "-lncurses")
 
 
-SCBMPROLOG ?= $(CURDIR)
-export SCBMPROLOG
+QPL_HOME ?= $(CURDIR)
+export QPL_HOME
 
-SHAREDIR ?= $(PREFIX)/share/scbm
+SHAREDIR ?= $(PREFIX)/share/qpl
 export SHAREDIR
 
-SCBM   := scbm
+QPL   := qpl
 EDLOG := edlog
 
 
@@ -55,7 +55,7 @@ ifeq ($(USE_GDB),1)
 CFLAGS += -O0 -g
 endif
 
-SCBM_OBJS := main.o \
+QPL_OBJS := main.o \
 	parser.o \
 	function.o \
 	builtin.o \
@@ -85,19 +85,19 @@ SRC_PROLOG := library/opengl.pl \
 OBJ_PROLOG := $(SRC_PROLOG:.pl=.o)
 
 
-./library/%.o: ./library/%.pl $(SCBM) library/compiler.pl jump.h makefile
+./library/%.o: ./library/%.pl $(QPL) library/compiler.pl jump.h makefile
 	# The REPL exits successfully even when the Prolog query fails.
 	echo "use_module(compiler),compile_file('./$<'),write(build_ok),nl." | \
-	    SCBM_HOME="$(CURDIR)" ./$(SCBM) -r | \
+	    ./$(QPL) -r | \
 	    awk '{print} /^build_ok$$/ {ok=1} END {exit !ok}'
 	test -s $@
 
-TARGETS := $(SCBM) $(EDLOG)
+TARGETS := $(QPL) $(EDLOG)
 
 all: $(TARGETS)
 
 
-$(SCBM): $(SCBM_OBJS)
+$(QPL): $(QPL_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@ $(LIBS)
 
 
@@ -108,17 +108,21 @@ edlog.o: edlog.c edlog.h term.h
 	$(CC) $(CFLAGS) -c $< $(CURSES_CFLAGS)
 
 
+main.o: CFLAGS += -DQPL_SHAREDIR='"$(SHAREDIR)"'
+main.o: makefile
+
 %.o: %.c scbm.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 
 .PHONY: install
-install: $(SCBM) $(EDLOG)
+install: $(QPL) $(EDLOG)
 	mkdir -p $(DEST)
-	install -s $(SCBM) $(DEST)
+	install -s $(QPL) $(DEST)
 	install -s $(EDLOG) $(DEST)
-	mkdir -p $(DESTDIR)$(SHAREDIR)
-	install -m 644 library/* $(DESTDIR)$(SHAREDIR)
+	mkdir -p $(DESTDIR)$(SHAREDIR)/library
+	install -m 644 jump.h scbm.h $(DESTDIR)$(SHAREDIR)
+	install -m 644 library/*.pl $(wildcard $(OBJ_PROLOG)) $(DESTDIR)$(SHAREDIR)/library
 
 
 .PHONY: prolog
@@ -126,12 +130,13 @@ prolog: $(OBJ_PROLOG)
 
 .PHONY: uninstall
 uninstall:
-	rm -f $(DEST)/$(SCBM) $(DEST)/$(EDLOG)
+	rm -f $(DEST)/$(QPL) $(DEST)/$(EDLOG)
+	rm -f $(addprefix $(DESTDIR)$(SHAREDIR)/,jump.h scbm.h $(wildcard library/*.pl) $(OBJ_PROLOG))
 
 # clean
 .PHONY: clean all
 clean:
-	rm -f *.o $(SCBM) $(EDLOG) $(OBJ_PROLOG)
+	rm -f *.o $(QPL) $(EDLOG) $(OBJ_PROLOG)
 
 
 .PHONY: check

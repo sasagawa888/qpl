@@ -1,6 +1,7 @@
 *.o
 edlog
 scbm
+/qpl
 *.c~
 *.h~
 dp.pl

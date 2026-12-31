@@ -6,6 +6,10 @@ license is modified BSD.
 
 ## Goals of Quick-Prolog
 
+The goal of Quick-Prolog is to implement a fast and simple Prolog system by retaining the SCBM compilation mechanism while redesigning its data structures to better suit Prolog.
+
+Based on SCBM-Prolog, Quick-Prolog aims to achieve this goal by optimizing the generated code.
+
 SCBM (Sasagawa Continuation Backtracking Model) is a new computational model for Prolog, based on an approach fundamentally different from the Warren Abstract Machine (WAM).
 
 By returning to the original principles of SLD resolution, SCBM aims to combine logical clarity with practical execution performance.
@@ -27,20 +31,17 @@ The goal of SCBM is not simply to reproduce existing Prolog implementations.
 Another important objective of this project is to offer a new approach for students, hobbyists, and anyone interested in understanding the fundamental principles of Prolog and building their own Prolog implementation.
 
 ## Installation
-In home directory ,make clone or download zip file from github.
-Change to the git cloned or downloaded M-Prolog directory.
-
-- Type "sudo make install".
-
-Update SCBM-Prolog
-- Type "sudo make clean".
-- Type "sudo make install".
-
-SCBM-Prolog requires ncurses library. Please install ncurses.
+From the Quick-Prolog source directory, run
 
 ```sh
 sudo apt install libncurses-dev
+make
+make prolog  # optional
+sudo make install
 ```
+
+To run directly from the source tree, use `QPL_HOME="$PWD" ./qpl`.
+For a custom installation prefix, pass the same `PREFIX` to both build and install.
 
 # Supported OS:
 
@@ -55,32 +56,28 @@ If you wish to run this project on an unsupported OS, please feel free to adapt 
 If your modifications are successful, we encourage you to publish a branch so that others can benefit from your work.
 
 
-## File Path Resolution in SCBM-Prolog
+## File Path Resolution in Quick-Prolog
 
-When loading files, SCBM-Prolog automatically resolves file paths based on the following rules:
+When loading files, Quick-Prolog automatically resolves file paths based on the following rules:
 
-1. **Relative paths** (starting with `./` or `../`) are used directly. If no extension is present, `.pl` is appended.
-2. If the environment variable `SCBM_HOME` is set, files are loaded from that directory.
-3. If `SCBM_HOME` is not set but `HOME` is, files are loaded from `$HOME/scbm/`.
-4. Otherwise, the given name is used as-is. If it lacks an extension, `.pl` is appended.
-
-In all cases, if the file name already contains a dot (`.`), it is assumed to include an extension and `.pl` will not be added.
-
+1. Absolute paths and paths beginning with `./` or `../` are used directly.
+2. Other paths are relative to `QPL_HOME`. The default is `$HOME/qpl` if available, otherwise the installed data directory (normally `/usr/local/share/qpl`).
+3. Quick-Prolog appends `.pl` if the file name contains no dot.
 
 ## Uninstall
 On Linux type "sudo make uninstall" on terminal.
 
 
 # invoke
-To invoke scbm, enter command from terminal
+To invoke qpl, enter command from terminal
 
 ```
-scbm
+qpl
 
 -c option is for start up file.
 
 e.g.
-scbm -c init.pl
+qpl -c init.pl
 
 -r option is for Not editable REPL mode.
 Default, REPL is editable.
@@ -91,7 +88,7 @@ SCBM uses double quotes for strings by default (e.g. `"abc"`). Use `-a` to enabl
 Other options
 
 ```
-$ scbm -h
+$ qpl -h
 List of options:
 -a          -- use ARITY/PROLOG string syntax (default: "abc").
 -c filename -- NPL starts after reading the file.
@@ -106,13 +103,13 @@ List of options:
 ```
 
 SCBM defaults to 30 million cells. On memory-constrained systems such as
-a Raspberry Pi, try `scbm -m 10` for small workloads. For the Boyer benchmark,
-run `./scbm -m 60 -c bench/boyer.pl` from the repository root and enter `top.`.
+a Raspberry Pi, try `qpl -m 10` for small workloads. For the Boyer benchmark,
+run `./qpl -m 60 -c bench/boyer.pl` from the repository root and enter `top.`.
 See the [memory settings](document/MANUAL.md#cell-allocation) and
 [benchmark results](document/BENCH.md).
 
 ## Goal
-SCBM-Prolog aims to enjoy the experience of DEC10-Prolog from the 1980s.
+Quick-Prolog aims to enjoy the experience of DEC10-Prolog from the 1980s.
 
 ## Video 
 [N-Prolog in 1 minute Tutorials](https://www.youtube.com/watch?v=w51nbR98cA8&list=PLZJFIgVbFOoJoQR0JjDsMcqpR_qiQ7cIU)
