@@ -2,7 +2,7 @@
 
 license is modified BSD.
 
-![qpl](quick-prolog.png)
+![qpl](qpl.png)
 
 ## Goals of Quick-Prolog
 
