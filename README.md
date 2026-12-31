@@ -1,10 +1,10 @@
-# SCBM-Prolog　A small Prolog implementation
+# Quick-Prolog　A small Prolog implementation
 
 license is modified BSD.
 
-![scbm](scbm.png)
+![qpl](quick-prolog.png)
 
-## Goals of SCBM
+## Goals of Quick-Prolog
 
 SCBM (Sasagawa Continuation Backtracking Model) is a new computational model for Prolog, based on an approach fundamentally different from the Warren Abstract Machine (WAM).
 
