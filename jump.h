@@ -1244,3 +1244,6 @@ static inline void Srepair(int x, int th)
         x = y;
     }
 }
+
+//-----------Quick-Prolog---------------------
+
