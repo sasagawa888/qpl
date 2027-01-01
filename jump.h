@@ -1258,7 +1258,7 @@ typedef struct {
 _Static_assert(sizeof(CELL) == 8, "Quick-Prolog cell size");
 #define Qtag(x) ((x).info & 0xffu)
 #define Qarity(x) (((x).info >> 8) & 0xffu)
-enum { Q_INT, Q_ATM, Q_VAR, Q_ANON, Q_LIS };
+enum { Q_INT, Q_ATM, Q_VAR, Q_ANON, Q_LIS, Q_FUN, Q_IDX, Q_REF };
 
 /* Each invocation owns its frame. Larger inputs use runtime unification. */
 enum { Q_CAPACITY = 32 };
@@ -1407,6 +1407,76 @@ static inline int Qexport_value(CELL value, const CELL *area, int size, int th)
     for (int i = size - 2; i >= value.entity; i -= 2)
         result = Jwlistcons(Qto_term(area[i]), result, th);
     return result;
+}
+
+/* A FUN is followed by arity argument slots. IDX offsets are relative to
+   the pattern base. Q_REF leaves are SCBM terms, including shared variables.
+   Only materialize a subtree when it escapes through a runtime binding. */
+static inline int Qbuild_compound(const CELL *area, int pos, int th)
+{
+    CELL fun = area[pos];
+    int args = NIL;
+    for (int i = Qarity(fun); i > 0; --i) {
+        CELL arg = area[pos + i];
+        int value = Qtag(arg) == Q_IDX
+            ? Qbuild_compound(area, arg.entity, th) : Qto_term(arg);
+        args = Jwcons(value, args, th);
+    }
+    return Jwcons(fun.entity, args, th);
+}
+
+/* Mirror data.c:follow_binding. Leave subterms in place so that a failed
+   functor match does not expand the entire input before trying the next clause. */
+static inline int Qfollow_binding(int x, int th)
+{
+    if (!Jvariant || !Jheap)
+        return Jderef_tail(x, th);
+    for (;;) {
+        int next;
+        if (x > Jcell_size && x < Jvariant_max)
+            next = Jvariant[x - Jcell_size][th];
+        else if (Jincell(x) && Jheap[x].tag == SINGLE && Jheap[x].aux == VAR)
+            next = Jcar(x);
+        else
+            return x;
+        if (next == UNBIND)
+            return x;
+        x = next;
+    }
+}
+
+/* Match in argument order. The enclosing clause owns the SCBM trail. */
+static inline int Qmatch_compound(int term, const CELL *area, int pos, int th)
+{
+    int v = Qfollow_binding(term, th);
+    if (!Jstructurep(v)) {
+        /* Older loaders without term bounds delegate classification to Junify. */
+        if (Jcell_size && !(v > Jcell_size && v < Jvariant_max)) {
+            if (!Jincell(v) || Jheap[v].tag != SINGLE)
+                return NO;
+            if (Jheap[v].aux == ANONY)
+                return YES;
+            if (Jheap[v].aux != VAR)
+                return NO;
+        }
+        return Junify(v, Qbuild_compound(area, pos, th), th);
+    }
+    CELL fun = area[pos];
+    if (Jlistp(v) || Junify(Jcar(v), fun.entity, th) != YES)
+        return NO;
+    int args = Jcdr(v);
+    for (int i = 1; i <= (int)Qarity(fun); ++i) {
+        if (args == NIL)
+            return NO;
+        CELL arg = area[pos + i];
+        int ok = Qtag(arg) == Q_IDX
+            ? Qmatch_compound(Jcar(args), area, arg.entity, th)
+            : Junify(Jcar(args), Qto_term(arg), th);
+        if (ok != YES)
+            return NO;
+        args = Jcdr(args);
+    }
+    return args == NIL ? YES : NO;
 }
 
 /* Match X = [H|T] without copying an existing pair. Keep both fields

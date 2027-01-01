@@ -29,5 +29,38 @@ int main(void)
     assert(Qunify_gen((CELL){Q_ANON, 0}, two, &q, 0) == YES);
     Qunbind(0, &q);
     assert(q.sp == 0 && q.wp == 4);
+
+    /* A variable chain ending in a compound must return the original cell.
+       No runtime dereference or allocation callbacks are installed here. */
+    cell terms[4] = {0};
+    int variants[3][THREADSIZE] = {0};
+    int ac[THREADSIZE] = {0};
+    init_heap(terms);
+    init_term_bounds(4, 7);
+    init_thread_state(NULL, NULL, ac, NULL);
+    init_variant_table(variants);
+    terms[1].tag = SINGLE;
+    terms[1].aux = VAR;
+    terms[1].val.car.intnum = 6;
+    terms[2].tag = STRUCT;
+    variants[1][0] = 1;
+    variants[2][0] = 2;
+    assert(Qfollow_binding(5, 0) == 2);
+    variants[2][0] = UNBIND;
+    assert(Qfollow_binding(5, 0) == 6);
+    terms[1].val.car.intnum = UNBIND;
+    assert(Qfollow_binding(5, 0) == 1);
+
+    /* These matches must finish without calling the runtime allocator. */
+    const CELL pattern[] = {{Q_FUN | (1u << 8), 3}, {Q_INT, 1}};
+    terms[3].tag = SINGLE;
+    terms[3].aux = SIMP;
+    assert(Qmatch_compound(3, pattern, 0, 0) == NO);
+    assert(Qmatch_compound(Jmakeint(1), pattern, 0, 0) == NO);
+    assert(Qmatch_compound(-1, pattern, 0, 0) == NO);
+    terms[1].val.car.intnum = 3;
+    assert(Qmatch_compound(5, pattern, 0, 0) == NO);
+    terms[3].aux = ANONY;
+    assert(Qmatch_compound(5, pattern, 0, 0) == YES);
     return 0;
 }

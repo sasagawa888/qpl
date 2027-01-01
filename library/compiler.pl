@@ -539,6 +539,14 @@ gen_head1([X|Xs],N) :-
     gen_head1(Xs,N1). 
 
 gen_head1([X|Xs],N) :-
+    quick_compound(X), !,
+    write('Qmatch_compound(arg'),write(N),
+    gen_compound_pattern(X),write(' == YES'),
+    gen_head_and(Xs),
+    N1 is N + 1,
+    gen_head1(Xs,N1).
+
+gen_head1([X|Xs],N) :-
     write('Junify(arg'),
     write(N),
     write(','),
@@ -2686,6 +2694,58 @@ gen_det_body(X) :-
     write('Jset_ac(save3,th);'),nl,
     write('Junbind(save2,th);'),nl,
     write('Jset_wp(save1,th);'),nl.
+
+% Keep the same functor identities as gen_a_argument. Other term kinds
+% (including list leaves) retain their runtime representation.
+quick_symbol(X,F,index,A) :- n_property(X,operation), n_findatom(F,operator,A), !.
+quick_symbol(X,F,'Jmakefun',F) :- n_property(X,function), !.
+quick_symbol(X,F,'Jmakepred',F) :- n_defined_predicate(X), n_dynamic_predicate(F), !.
+quick_symbol(X,F,'Jmakepred',F) :- n_defined_predicate(X), n_imported_predicate(F), !.
+quick_symbol(X,F,'Jmakecomp',F) :- n_defined_predicate(X), !.
+quick_symbol(X,F,'Jmakepred',F) :- n_property(X,predicate), !.
+quick_symbol(X,F,index,A) :- n_property(X,builtin), n_findatom(F,builtin,A), !.
+quick_symbol(X,F,index,A) :- n_property(X,compiled), n_findatom(F,compiled,A), !.
+quick_symbol(X,F,'Jmakecomp',F) :- n_defined_userop(X), !.
+quick_symbol(X,F,'Jmakeuser',F) :- n_property(X,userop).
+
+quick_compound(X) :-
+    compound(X), not(list(X)), functor(X,F,N), N > 0, N < 256,
+    quick_symbol(X,F,_,_).
+
+% Reserve all direct argument slots before allocating nested FUN blocks.
+gen_compound_pattern(X) :-
+    write(',(const CELL[]){'),
+    gen_quick_fun(X,0,_),
+    write('},0,th)').
+
+gen_quick_fun(X,P,End) :-
+    X =.. [F|Args], length(Args,N), quick_symbol(X,F,Kind,Symbol),
+    write('['),write(P),write(']={Q_FUN | ('),write(N),write('u<<8),'),
+    gen_term_symbol(Kind,Symbol), write('},'),
+    First is P+1, Next is First+N,
+    gen_quick_args(Args,First,Next,End).
+
+gen_quick_args([],_,End,End).
+gen_quick_args([A|As],P,Next,End) :-
+    write('['),write(P),write(']='),
+    gen_quick_slot(A,Next,After),
+    P1 is P+1, gen_quick_args(As,P1,After,End).
+
+gen_quick_slot(A,Next,After) :-
+    quick_compound(A), !,
+    write('{Q_IDX,'),write(Next),write('},'),
+    gen_quick_fun(A,Next,After).
+gen_quick_slot(A,Next,Next) :-
+    integer(A), not(n_longnum(A)), not(n_bignum(A)), !,
+    write('{Q_INT,'),write(A),write('},').
+gen_quick_slot(A,Next,Next) :-
+    write('{Q_REF,'),gen_a_argument(A),write('},').
+
+gen_det_goal(X = Term) :-
+    n_compiler_variable(X), quick_compound(Term), !,
+    gen_inline_test,
+    write('Qmatch_compound('),gen_a_argument(X),
+    gen_compound_pattern(Term),write('==YES)').
 
 % Match a single pair while keeping its fields in the runtime.
 gen_det_goal(X = [H|T]) :-
