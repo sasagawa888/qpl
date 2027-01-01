@@ -277,12 +277,13 @@ compilable_predicate(P) :-
 % generate all function prototype
 gen_prototype :-
     compilable_predicate(P),
+    gen_cell_prototype(P),
     gen_type_declare(P),
     fail.
 gen_prototype :-
     % Keep saved label addresses and computed gotos in the same function body.
     write('__attribute__((noinline,noclone))'),nl,
-    write('static int user_scbm(int pred, int arity, int clause, int arglist, int rest, int th);'),nl.
+    write('static int user_scbm(int pred, int arity, int clause, int arglist, int rest, int th, QProof *cells);'),nl.
 
 % generate all predicate code
 gen_predicate :-
@@ -579,7 +580,7 @@ gen_head1([X|Xs],N) :-
 % --------- generate big SCBM function-----------
 
 gen_SCBM_function :-
-    write('static int user_scbm(int pred, int arity, int clause, int arglist, int rest, int th){'),nl,
+    write('static int user_scbm(int pred, int arity, int clause, int arglist, int rest, int th, QProof *cells){'),nl,
     write('void *next;'),nl,
     write('int arg1,arg2,arg3,arg4,arg5,arg6,arg7,arg8,arg9,arg10,subr_number,front,back,i,callpred,callprop,dyn_pred'),
     gen_all_variable,write(';'),nl,
@@ -588,6 +589,9 @@ gen_SCBM_function :-
     % call/1 instead replaces a goal in the current sequence (return(i)).
     write('int proof_result, saved_pc = pc[th], saved_lp = lp[th], saved_op = op[th];'),nl,
     write('if(!call_flag[th]){pc[th] = NIL; if(saved_pc == NIL) proof[th] = 0;}'),nl,
+    write('if (cells) {'),nl,
+    write('pc[th] = Scons(Smake_nondet(&&cell_goal,-1,th),NIL,th);'),nl,
+    write('Ssave_arg(0,th); goto cell_goal; }'),nl,
     gen_pred_switch,
     write('loop:'),nl,
     write('if(pc[th] == NIL) goto success;'),nl,
@@ -595,6 +599,7 @@ gen_SCBM_function :-
     write('clause = Sget_choice(th);'),nl,
     write("arglist = Sget_arg(th);"),nl,
     write('goto *next;'),nl,
+    gen_cell_dispatch,
     gen_SCBM_function1,
     gen_SCBM_function2,
     gen_SCBM_function3,
@@ -873,7 +878,9 @@ gen_prefix_args(N,A) :-
 gen_SCBM_function4 :-
     write('success:'),nl,
     write('if(Sback(pc[th],th) == NIL){'),nl,
-    write('if(Jprove_all(rest,Jget_sp(th),th) == YES) {Jset_proof(proof[th],th); proof_result = YES; goto finish_proof;}'),nl,
+    write('if (!cells || Qpublish(cells,th) == YES) {'),nl,
+    write('if (cells && cells->internal) {proof_result = YES; goto finish_proof;}'),nl,
+    write('if (Jprove_all(rest,Jget_sp(th),th) == YES) {Jset_proof(proof[th],th); proof_result = YES; goto finish_proof;}}'),nl,
     write('pc[th] = Sbacktrack1(pc[th],th);'),nl,
     write('if (pc[th] == NIL) {proof_result = NO; goto finish_proof;}'),nl,
     write('else goto loop;}'),nl,
@@ -884,7 +891,7 @@ gen_SCBM_function5 :-
     write('allfail:'),nl,
     write('Sreset_choice(th);'),nl,
     write('pc[th] = Sbacktrack2(pc[th],th);'),nl,
-    write('if(pc[th] == NIL) {Jset_proof(proof[th],th); proof_result = NO; goto finish_proof;}'),nl,
+    write('if(pc[th] == NIL) {if (!cells || !cells->internal) Jset_proof(proof[th],th); proof_result = NO; goto finish_proof;}'),nl,
     write('else goto loop;'),nl,
     write('failse:'),nl,
     % Check FIRST_SCBM on the failed goal before moving to its predecessor.
@@ -895,7 +902,174 @@ gen_SCBM_function5 :-
 
 
 %---------- each predicate ----------------
+% Recognize the two list recurrences by structure, independent of names.
+% Check the converted variables for distinctness (including the fact).
+quick_distinct([]).
+quick_distinct([X|Xs]) :-
+    n_compiler_variable(X), not(n_compiler_anonymous(X)),
+    not(member(X,Xs)), quick_distinct(Xs).
+
+quick_order([F,C],F,C,0).
+quick_order([C,F],F,C,1).
+
+quick_rules(P,A,Base,Head,Body,Index) :-
+    type(P,A,nondet), not(n_dynamic_predicate(P)),
+    n_clause_with_arity(P,A,Clauses), quick_order(Clauses,F,C,Index),
+    n_variable_convert(F,Fact), Fact =.. [P|Base],
+    n_variable_convert(C,(H :- Body)), H =.. [P|Head].
+
+quick_join(P) :-
+    quick_rules(P,3,[[],B,B],[[H|T],Y,[H|R]],Call,_),
+    Call =.. [P,T,Y,R],
+    quick_distinct([B]), quick_distinct([H,T,Y,R]).
+
+quick_reverse(P) :-
+    quick_rules(P,2,[[],[]],[[H|T],R],(First,Second),_),
+    First =.. [P,T,S], Second =.. [Join,S,[H],R],
+    quick_distinct([H,T,R,S]), quick_join(Join).
+
+% Linear folds consume the first list, pass each variable at most once,
+% and construct at most one pair per remaining argument. This also bounds
+% the allocation cost of one clause to four variables and three pairs.
+quick_field([],[]).
+quick_field([X],[X]) :- n_compiler_variable(X).
+quick_field([X|Y],[X,Y]) :- n_compiler_variable(X), n_compiler_variable(Y).
+quick_field(X,[X]) :- n_compiler_variable(X).
+
+quick_linear(P) :-
+    quick_rules(P,3,[[],B,B],[[H|T],X,Y],Call,_),
+    Call =.. [P,T,U,V],
+    quick_distinct([B]), quick_distinct([H,T,X,Y]),
+    quick_field(U,Us), quick_field(V,Vs), append(Us,Vs,Vars),
+    quick_distinct([T|Vars]), quick_subset(Vars,[H,X,Y]).
+
+quick_subset([],_).
+quick_subset([V|Vs],All) :- member(V,All), quick_subset(Vs,All).
+
+cell_mode(P,3,'Q_JOIN') :- quick_join(P).
+cell_mode(P,2,'Q_REVERSE') :- quick_reverse(P).
+cell_mode(P,3,'Q_LINEAR') :- quick_linear(P).
+
+cell_name(P,A) :-
+    n_atom_convert(P,C), write('qrule_'),write(C),write('_'),write(A).
+
+gen_cell_prototype(P) :-
+    cell_mode(P,A,_),
+    write('static int '),cell_name(P,A),
+    write('(QFrame *, QGoal *, QGoal *, int, int);'),nl,fail.
+gen_cell_prototype(_).
+
+gen_cell_rules(P) :-
+    cell_mode(P,A,_),
+    quick_rules(P,A,Base,Head,Body,Index),
+    write('static int '),cell_name(P,A),
+    write('(QFrame *q, QGoal *goal, QGoal *next, int clause, int th) {'),nl,
+    write('if (clause == '),write(Index),write(') {'),nl,
+    gen_cell_head(Base),
+    write('return 0; }'),nl,
+    n_generate_variable([Head,Body],Vars), gen_cell_vars(Vars),
+    gen_cell_matches(Head,0),
+    gen_cell_body(Body),
+    write('}'),nl,fail.
+gen_cell_rules(_).
+
+gen_cell_head(Args) :-
+    n_generate_variable(Args,Vars), gen_cell_vars(Vars),
+    gen_cell_matches(Args,0).
+
+gen_cell_vars([]).
+gen_cell_vars([X|Xs]) :-
+    write('CELL '),gen_cell_value(X),write(' = Qfresh(q);'),nl,
+    gen_cell_vars(Xs).
+
+gen_cell_value([]) :- !, write('(CELL){Q_ATM,NIL}').
+gen_cell_value([H|T]) :- !,
+    write('Qcons_cell(q,'),gen_cell_value(H),write(','),
+    gen_cell_value(T),write(')').
+gen_cell_value(X) :- n_atom_convert(X,C),write(C).
+
+gen_cell_matches([],_).
+gen_cell_matches([X|Xs],I) :-
+    write('if (Qunify_gen(goal->arg['),write(I),write('],'),
+    gen_cell_value(X),write(',q,th) != YES) return -1;'),nl,
+    J is I+1, gen_cell_matches(Xs,J).
+
+gen_cell_body((First,Second)) :- !,
+    gen_cell_goal(First,0), gen_cell_goal(Second,1),write('return 2;'),nl.
+gen_cell_body(Call) :- gen_cell_goal(Call,0),write('return 1;'),nl.
+
+gen_cell_goal(Call,I) :-
+    Call =.. [P|Args], length(Args,A),
+    write('next['),write(I),write('].rule = '),cell_name(P,A),write(';'),nl,
+    gen_cell_args(Args,I,0).
+
+gen_cell_args([],_,_).
+gen_cell_args([X|Xs],I,J) :-
+    write('next['),write(I),write('].arg['),write(J),write('] = '),
+    gen_cell_value(X),write(';'),nl,
+    K is J+1, gen_cell_args(Xs,I,K).
+
+cell_entry_name(P,A) :-
+    n_atom_convert(P,C), write('qenter_'),write(C),write('_'),write(A).
+
+% Share the import and arena lifetime between the public entry and calls
+% from a conventional SCBM body. Only a closed first spine guarantees at
+% most one answer. Leave open-input enumeration on the caller's sequence.
+gen_cell_helpers(P,N) :-
+    cell_mode(P,A,Rule),
+    write('static int '),cell_entry_name(P,A),
+    write('(int arglist, int rest, int th, int internal) {'),nl,
+    write('QProof cells;'),nl,
+    write('int count = Qstart(&cells, '),write(Rule),write(', '),cell_name(P,A),
+    write(', '),write(A),write(', arglist, th);'),nl,
+    write('if (!count || (internal && !cells.closed)) return Q_FALLBACK;'),nl,
+    write('cells.internal = internal;'),nl,
+    write('QGoal goals[count];'),nl,
+    write('int slots = cells.inputs + 4 * count, trail[slots];'),nl,
+    write('CELL vars[slots], area[cells.frame.wp + 6 * count];'),nl,
+    write('Qattach(&cells,goals,area,vars,trail);'),nl,
+    write('if (internal) Sset_state(th);'),nl,
+    write('return user_scbm('),write(N),write(','),write(A),write(',0,arglist,rest,th,&cells);'),nl,
+    write('}'),nl,fail.
+gen_cell_helpers(_,_).
+
+gen_cell_entry(P) :-
+    cell_mode(P,A,_),
+    write('if (!call_flag[th] && n == '),write(A),write(') {'),nl,
+    write('int result = '),cell_entry_name(P,A),write('(arglist,rest,th,0);'),nl,
+    write('if (result != Q_FALLBACK) return result; }'),nl,fail.
+gen_cell_entry(_).
+
+% On retry, dispatch to the exhausted clause so Srelease restores the
+% caller's continuation and the bindings published by the nested proof.
+gen_cell_internal(P,A) :-
+    cell_mode(P,A,_), !,
+    write('if (clause == 0 && !call_flag[th]) {'),nl,
+    write('int result = '),cell_entry_name(P,A),write('(arglist,NIL,th,1);'),nl,
+    write('if (result == YES) {Sonly_choice(2,th); Sinc_choice(th); goto success;}'),nl,
+    write('if (result == NO) {Srelease_head(th); goto allfail;}'),nl,
+    write('}'),nl.
+gen_cell_internal(_,_).
+
+% CELL goals use the same SCBM sequence, choice and retry links. Their
+% argument slot contains a goal index instead of a runtime list address.
+gen_cell_dispatch :-
+    write('cell_goal:'),nl,
+    write('Sinc_proof(th);'),nl,
+    write('i = Qstep(cells, Sget_arg(th), saved_op, th);'),nl,
+    write('if (i < 0) goto allfail;'),nl,
+    write('if (i == 0) goto success;'),nl,
+    write('front = Sfront(pc[th],th); back = Sback(pc[th],th); Srepair(back,th);'),nl,
+    write('for (int j=0; j<i; ++j) {'),nl,
+    write('body[j][th] = Smake_nondet(&&cell_goal,j,th);'),nl,
+    write('Ssave_arg(op[th]-saved_op-1,th);'),nl,
+    write('if (j || Sprotect(pc[th],th)) Sset_protect(body[j][th],th);'),nl,
+    write('}'),nl,
+    write('while (i) back = Scons(body[--i][th],back,th);'),nl,
+    write('Sconc(front,back,th); pc[th] = back; goto loop;'),nl.
+
 gen_nondet_pred(P) :-
+    gen_cell_rules(P),
 	atom_concat('compiling ',P,M),
     write(user_output,M),
     n_arity_count(P,[A|_]),
@@ -903,13 +1077,15 @@ gen_nondet_pred(P) :-
     write(user_output,' nondet'),nl(user_output),
     ctr_is(0,N),
     ctr_inc(0,_),
+    gen_cell_helpers(P,N),
 	write('static int c_'),
     n_atom_convert(P,P1),
     write(P1),
     write('(int arglist, int rest, int th){'),nl,
     write('int n;'),nl,
     write('n = Jlength(arglist);'),nl,
-    write('return(user_scbm('),write(N),write(',n,0,arglist,rest,th));'),nl,
+    gen_cell_entry(P),
+    write('return(user_scbm('),write(N),write(',n,0,arglist,rest,th,NULL));'),nl,
     write('}'),nl,nl.
 
 
@@ -1142,6 +1318,7 @@ gen_nondet_body1((X,Y),A,M,N,H,P,V,T,C) :-
     gen_unpack_pointer(V,0),
     write('clause = Sget_choice(th);'),nl,
     write('arglist = Sget_arg(th);'),nl,
+    gen_cell_internal(Pred,Arity),
     write('goto '),gen_goto([Pred,Arity]),nl,
     gen_nondet_body1(Y,A,M,N1,H,P,V,T1,C).
 
@@ -1503,6 +1680,7 @@ gen_disj_body((X,Y),A,M,N,H,P,V,D,C) :-
     gen_unpack_pointer(V,0),
     write('clause = Sget_choice(th);'),nl,
     write('arglist = Sget_arg(th);'),nl,
+    gen_cell_internal(Pred,Arity),
     write('goto '),gen_goto([Pred,Arity]),nl,
     gen_disj_body(Y,A,M,N,H,P,V,D1,C).
 
