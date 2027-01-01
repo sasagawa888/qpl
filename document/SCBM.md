@@ -139,7 +139,19 @@ The shared function `user_scbm` performs the actual execution.
 
 ### 4.2 Initial state
 
-The generated code begins by initializing its control and allocation pointers:
+Before each new query, the host runtime's `init_repl()` must reset the
+`CAR`, `CDR`, and `VAR` fields of every variable in each thread's
+`variables` list to `UNBIND`. This prevents a previous query's bindings
+from carrying over to the next query.
+
+At the start of each generated SCBM function, initialize the working
+pointers `wp[th]`, `sp[th]`, and `ac[th]` before predicate dispatch.
+For a nested call, preserve the caller's live working state. Section A.6
+describes how individual clauses save and restore these pointers during
+backtracking.
+
+The following excerpt shows the initialization of the proof sequence
+and proof counter:
 
 ```c
 pc[th] = 0;
