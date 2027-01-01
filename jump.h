@@ -1248,6 +1248,7 @@ static inline void Srepair(int x, int th)
 //-----------Quick-Prolog---------------------
 
 #include <stdint.h>
+#include <string.h>
 
 typedef struct {
     uint32_t info;
@@ -1257,20 +1258,21 @@ typedef struct {
 _Static_assert(sizeof(CELL) == 8, "Quick-Prolog cell size");
 #define Qtag(x) ((x).info & 0xffu)
 #define Qarity(x) (((x).info >> 8) & 0xffu)
-enum { Q_INT, Q_ATM, Q_VAR, Q_ANON };
+enum { Q_INT, Q_ATM, Q_VAR, Q_ANON, Q_LIS };
 
-/* A unary write clause needs at most an input variable and a head
-   variable. Keep the frame local to each invocation, including reentry. */
-enum { Q_CAPACITY = 2 };
+/* Each invocation owns its frame. Larger inputs use runtime unification. */
+enum { Q_CAPACITY = 32 };
 typedef struct {
+    CELL *work_area;
     CELL var_area[Q_CAPACITY];
     int local_stack[Q_CAPACITY];
-    int ac, sp;
+    int wp, ac, sp;
 } QFrame;
 
 static inline void Qinit(QFrame *q)
 {
-    q->ac = q->sp = 0;
+    q->work_area = NULL;
+    q->wp = q->ac = q->sp = 0;
     for (int i = 0; i < Q_CAPACITY; ++i)
         q->var_area[i] = (CELL){Q_VAR, i};
 }
@@ -1294,36 +1296,54 @@ static inline void Qunbind(int saved_sp, QFrame *q)
     }
 }
 
-/* Only small integers and atoms cross this boundary for now. */
+/* Convert a scalar cell to a runtime term. */
 static inline int Qto_term(CELL x)
 {
     return Qtag(x) == Q_INT ? Jmakeint(x.entity) : x.entity;
 }
 
-static inline int Qunify_var(CELL x, CELL y, QFrame *q, int th)
+/* The caller owns the trail checkpoint. Iterate over the list spine. */
+static inline int Qunify_gen(CELL x, CELL y, QFrame *q, int th)
 {
-    if (Qtag(x) == Q_ANON || Qtag(y) == Q_ANON)
-        return YES;
-    x = Qderef(x, q);
-    y = Qderef(y, q);
-    if (Qtag(x) != Q_VAR) {
-        if (Qtag(y) != Q_VAR)
-            return Junify(Qto_term(x), Qto_term(y), th);
-        CELL tmp = x;
-        x = y;
-        y = tmp;
+    for (;;) {
+        x = Qderef(x, q);
+        y = Qderef(y, q);
+        if (Qtag(x) == Q_ANON || Qtag(y) == Q_ANON)
+            return YES;
+        if (Qtag(x) == Qtag(y) && x.entity == y.entity)
+            return YES;
+        if (Qtag(x) == Q_VAR || Qtag(y) == Q_VAR) {
+            if (Qtag(y) == Q_VAR) {
+                CELL tmp = x;
+                x = y;
+                y = tmp;
+            }
+            q->local_stack[q->sp++] = x.entity;
+            q->var_area[x.entity] = y;
+            return YES;
+        }
+        if (Qtag(x) != Qtag(y))
+            return NO;
+        if (Qtag(x) == Q_ATM)
+            return strcmp(Jgetname(x.entity), Jgetname(y.entity)) == 0 ? YES : NO;
+        if (Qtag(x) != Q_LIS)
+            return NO;
+        const CELL *a = q->work_area + x.entity;
+        const CELL *b = q->work_area + y.entity;
+        if (Qunify_gen(a[0], b[0], q, th) != YES)
+            return NO;
+        x = a[1];
+        y = b[1];
     }
-    if (Qtag(y) == Q_VAR && x.entity == y.entity)
-        return YES;
-    /* Each slot can be trailed only once before it is unbound. */
-    q->local_stack[q->sp++] = x.entity;
-    q->var_area[x.entity] = y;
-    return YES;
 }
 
-static inline int Qfrom_term(int term, CELL *x, int th)
+static inline int Qunify_var(CELL x, CELL y, QFrame *q, int th)
 {
-    int v = Jderef_tail(term, th);
+    return Qunify_gen(x, y, q, th);
+}
+
+static inline int Qscalar(int v, CELL *x)
+{
     if (v < 0 || v >= INT_FLAG)
         *x = (CELL){Q_INT, Jget_int(v)};
     else if (Jatomp(v))
@@ -1331,4 +1351,80 @@ static inline int Qfrom_term(int term, CELL *x, int th)
     else
         return 0;
     return 1;
+}
+
+static inline int Qfrom_term(int term, CELL *x, int th)
+{
+    return Qscalar(Jderef_tail(term, th), x);
+}
+
+/* Repeated runtime variables must share a slot, even in an open tail. */
+static inline int Qimport_scalar(int v, CELL *out, QFrame *q, int *external)
+{
+    if (Qscalar(v, out))
+        return 1;
+    if (!Jvariablep(v))
+        return 0;
+    int i = 0;
+    while (i < q->ac && external[i] != v)
+        ++i;
+    if (i == q->ac) {
+        if (i == Q_CAPACITY)
+            return 0;
+        external[q->ac++] = v;
+    }
+    *out = (CELL){Q_VAR, i};
+    return 1;
+}
+
+/* Import the flat input into the space following the ground literal. */
+static inline int Qimport_arg(int term, CELL *out, QFrame *q, int limit,
+                              int *external, int th)
+{
+    int v = Jderef_tail(term, th);
+    while (v != NIL && Jlistp(v)) {
+        if (q->wp + 2 > limit)
+            return 0;
+        *out = (CELL){Q_LIS, q->wp};
+        out = q->work_area + q->wp;
+        q->wp += 2;
+        int head = Jderef_tail(Jcar(v), th);
+        if (!Qimport_scalar(head, out, q, external))
+            return 0;
+        ++out;
+        v = Jderef_tail(Jcdr(v), th);
+    }
+    return Qimport_scalar(v, out, q, external);
+}
+
+/* A successful match against a ground literal binds each input variable
+   to a scalar or a suffix of the contiguous literal at slots 0..size-1. */
+static inline int Qexport_value(CELL value, const CELL *area, int size, int th)
+{
+    if (Qtag(value) != Q_LIS)
+        return Qto_term(value);
+    int result = NIL;
+    for (int i = size - 2; i >= value.entity; i -= 2)
+        result = Jwlistcons(Qto_term(area[i]), result, th);
+    return result;
+}
+
+static inline int Qmatch_list(int term, CELL *area, int size, int th)
+{
+    QFrame q;
+    Qinit(&q);
+    q.work_area = area;
+    q.wp = size;
+    int external[Q_CAPACITY];
+    CELL input;
+    if (!Qimport_arg(term, &input, &q, 2 * size - 1, external, th))
+        return Junify(term, Qexport_value(area[0], area, size, th), th);
+
+    int result = Qunify_gen(input, area[0], &q, th);
+    for (int i = 0; result == YES && i < q.ac; ++i) {
+        CELL value = Qderef(q.var_area[i], &q);
+        result = Junify(external[i], Qexport_value(value, area, size, th), th);
+    }
+    Qunbind(0, &q);
+    return result;
 }

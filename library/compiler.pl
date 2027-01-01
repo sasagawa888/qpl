@@ -2672,12 +2672,40 @@ gen_a_det_body((X;Y)) :-
     write(',th)').
 
 gen_det_body(X) :-
-    gen_a_det_body(X),
+    write('{'),nl,
+    gen_det_goal(X),
     nl,
     write('return(Jprove_all(rest,Jget_sp(th),th));'),nl,
+    write('}'),nl,
     write('Jset_ac(save3,th);'),nl,
     write('Junbind(save2,th);'),nl,
     write('Jset_wp(save1,th);'),nl.
+
+% A standalone equality can keep its literal in a clause-local CELL array.
+gen_det_goal(X = L) :-
+    n_compiler_variable(X),
+    quick_int_list(L), !,
+    length(L,N), Size is 2*N+1, Capacity is 2*Size-1,
+    write('CELL work_area['),write(Capacity),write('] = {'),nl,
+    gen_quick_list(L,1),
+    write('};'),nl,
+    gen_inline_test,
+    write('Qmatch_list('),gen_a_argument(X),
+    write(',work_area,'),write(Size),write(',th)==YES)').
+gen_det_goal(X) :-
+    gen_a_det_body(X).
+
+quick_int_list([]).
+quick_int_list([X|Xs]) :-
+    integer(X), not(n_longnum(X)), not(n_bignum(X)),
+    quick_int_list(Xs).
+
+gen_quick_list([],_) :-
+    write('{Q_ATM,NIL}'),nl.
+gen_quick_list([X|Xs],P) :-
+    write('{Q_LIS,'),write(P),write('}, {Q_INT,'),write(X),write('},'),nl,
+    Next is P+2,
+    gen_quick_list(Xs,Next).
 
 gen_a_det_body(!).
 
