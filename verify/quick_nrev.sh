@@ -52,8 +52,8 @@ compile_file('$tmp/bench.pl',c).
 halt.
 PL
 sed '
-/^static int qrule_nreverse_2(QFrame \*q,/a if (clause == 0) fputc(82,stderr);
- /^static int qrule_concatenate_3(QFrame \*q,/a if (clause == 0) fputc(67,stderr);
+/^static int qrule_nreverse_2(QGoal \*goal,/a if (clause == 0) fputc(82,stderr);
+ /^static int qrule_concatenate_3(QGoal \*goal,/a if (clause == 0) fputc(67,stderr);
  /^nreverse_2_[01]:$/a __builtin_trap();
  /^concatenate_3_[01]:$/a __builtin_trap();
 ' "$tmp/bench.c" > "$tmp/traced.c"

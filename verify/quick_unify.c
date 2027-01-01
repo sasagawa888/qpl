@@ -1,4 +1,6 @@
+#define Q_WORKSIZE 40000 /* Two disjoint 10,000-element lists. */
 #include "jump.h"
+#include <pthread.h>
 #include <assert.h>
 
 static void check_first_shape(void)
@@ -121,13 +123,11 @@ static int check_runtime_leaf(int x, int y, int th)
 
 static void check_long_pair(void)
 {
-    enum { length = 10000, offset = 2 * length };
-    static CELL area[2 * offset];
-    QFrame q;
-    Qinit(&q);
-    q.work_area = area;
-    q.wp = 2 * offset;
-    q.ac = 1;
+    enum { length = Q_WORKSIZE / 4, offset = 2 * length };
+    CELL *area = work_area[0];
+    QMark base = Qsave(0);
+    Qwp[0] = 2 * offset;
+    Qfresh(0);
     for (int i = 0; i < 2 * offset; i += 2) {
         area[i] = (CELL){Q_INT, i % offset};
         area[i + 1] = (i + 2) % offset == 0
@@ -135,85 +135,129 @@ static void check_long_pair(void)
     }
     CELL first = {Q_LIS, 0}, second = {Q_LIS, offset};
     /* An already bound tail must not add a new trail entry. */
-    assert(Qunify_var(area[offset + 1], (CELL){Q_VAR, 0}, &q, 0) == YES);
+    assert(Qunify_var(area[offset + 1], (CELL){Q_VAR, 0}, 0) == YES);
     area[offset + 1] = (CELL){Q_VAR, 0};
-    assert(Qunify_pair(first, second, &q, 0) == YES && q.sp == 1);
+    assert(Qunify_pair(first, second, 0) == YES && Qsp[0] == 1);
     area[2 * offset - 2].entity = -1;
-    assert(Qunify_pair(first, second, &q, 0) == NO && q.sp == 1);
-    Qunbind(0, &q);
+    assert(Qunify_pair(first, second, 0) == NO && Qsp[0] == 1);
+    Qrestore(base, 0);
+}
+
+static pthread_barrier_t ready;
+
+static void *check_thread(void *arg)
+{
+    int th = *(int *)arg;
+    QMark base = Qenter(th);
+    CELL x = Qfresh(th);
+    CELL list = Qcons_cell(x, (CELL){Q_ATM, NIL}, th);
+    assert(Qunify_int(x, 100 + th, th) == YES);
+    pthread_barrier_wait(&ready);
+    QMark inner = Qsave(th);
+    CELL y = Qfresh(th);
+    CELL second = Qcons_cell(y, (CELL){Q_ATM, NIL}, th);
+    assert(Qunify_pair(list, second, th) == YES);
+    assert(Qderef(y, th).entity == 100 + th);
+    Qrestore(inner, th);
+    assert(Qwp[th] == 2 && Qac[th] == 1 && Qsp[th] == 1);
+    assert(Qderef(x, th).entity == 100 + th);
+    Qrestore(base, th);
+    assert(!Qwp[th] && !Qac[th] && !Qsp[th]);
+    return NULL;
+}
+
+static void check_threads(void)
+{
+    int ids[] = {0, 1};
+    pthread_t threads[2];
+    assert(pthread_barrier_init(&ready, NULL, 2) == 0);
+    for (int i = 0; i < 2; ++i)
+        assert(pthread_create(&threads[i], NULL, check_thread, &ids[i]) == 0);
+    for (int i = 0; i < 2; ++i)
+        assert(pthread_join(threads[i], NULL) == 0);
+    pthread_barrier_destroy(&ready);
+
+    /* Simulate a query aborted without running its epilogue. */
+    static unsigned query;
+    init_query_counter(&query);
+    assert(Qunify_int(Qfresh(0), 42, 0) == YES);
+    ++query;
+    QMark base = Qenter(0);
+    assert(!base.wp && !base.ac && !base.sp);
+    assert(Qtag(Qderef(Qfresh(0), 0)) == Q_VAR);
+    Qrestore(base, 0);
 }
 
 int main(void)
 {
+    check_threads();
     check_long_pair();
-    QFrame q;
-    Qinit(&q);
-    CELL x = {Q_VAR, 0}, y = {Q_VAR, 1};
+
+    CELL x = Qfresh(0), y = Qfresh(0);
     CELL one = {Q_INT, 1}, two = {Q_INT, 2}, nil = {Q_ATM, NIL};
     CELL a = {Q_LIS, 0}, b = {Q_LIS, 2};
-    CELL cells[] = {x, one, two, nil};
-    q.work_area = cells;
-    q.wp = 4;
-    q.ac = 2;
-    assert(Qunify_pair(nil, a, &q, 0) == NO);
-    assert(Qunify_pair((CELL){Q_ANON, 0}, a, &q, 0) == YES);
-    assert(Qunify_pair(y, b, &q, 0) == YES);
-    assert(Qunify_pair(a, b, &q, 0) == NO && q.sp == 2);
-    Qunbind(1, &q);
-    assert(Qtag(Qderef(x, &q)) == Q_VAR && Qderef(y, &q).entity == b.entity);
-    Qunbind(0, &q);
+    CELL *cells = work_area[0];
+    memcpy(cells, (CELL[]){x, one, two, nil}, 4 * sizeof(CELL));
+    Qwp[0] = 4;
+    assert(Qunify_pair(nil, a, 0) == NO);
+    assert(Qunify_pair((CELL){Q_ANON, 0}, a, 0) == YES);
+    assert(Qunify_pair(y, b, 0) == YES);
+    assert(Qunify_pair(a, b, 0) == NO && Qsp[0] == 2);
+    Qunbind(1, 0);
+    assert(Qtag(Qderef(x, 0)) == Q_VAR && Qderef(y, 0).entity == b.entity);
+    Qunbind(0, 0);
     cells[1] = y;
-    assert(Qunify_pair(b, a, &q, 0) == YES);
-    assert(Qderef(x, &q).entity == 2 && Qtag(Qderef(y, &q)) == Q_ATM);
-    Qunbind(0, &q);
+    assert(Qunify_pair(b, a, 0) == YES);
+    assert(Qderef(x, 0).entity == 2 && Qtag(Qderef(y, 0)) == Q_ATM);
+    Qunbind(0, 0);
     cells[1] = one;
-    assert(Qunify_var(x, x, &q, 0) == YES && q.sp == 0);
-    assert(Qunify_var(x, y, &q, 0) == YES && q.local_stack[0] == y.entity);
-    assert(Qunify_var(y, x, &q, 0) == YES && q.sp == 1);
-    assert(Qunify_var(one, y, &q, 0) == YES);
-    assert(Qunify_var(two, x, &q, 0) == NO && q.sp == 2);
-    Qunbind(1, &q);
-    assert(Qtag(Qderef(y, &q)) == Q_VAR && Qderef(y, &q).entity == x.entity);
-    Qunbind(0, &q);
-    assert(Qunify_int(one, 1, &q, 0) == YES);
-    assert(Qunify_int(nil, 0, &q, 0) == NO);
-    assert(Qunify_int((CELL){Q_ANON, 0}, 1, &q, 0) == YES);
-    assert(Qunify_int(x, -42, &q, 0) == YES);
-    assert(Qunify_int(x, -42, &q, 0) == YES && q.sp == 1);
-    assert(Qunify_int(x, 42, &q, 0) == NO);
-    Qunbind(0, &q);
-    assert(Qtag(Qderef(x, &q)) == Q_VAR);
-    assert(Qunify_nil(nil, &q, 0) == YES);
-    assert(Qunify_nil((CELL){Q_ANON, 0}, &q, 0) == YES);
-    assert(Qunify_nil((CELL){Q_ATM, 1}, &q, 0) == NO);
-    assert(Qunify_nil((CELL){Q_INT, 0}, &q, 0) == NO);
-    assert(Qunify_nil(a, &q, 0) == NO);
-    assert(q.sp == 0);
-    assert(Qunify_gen(x, y, &q, 0) == YES);
-    assert(Qunify_nil(y, &q, 0) == YES);
-    assert(Qtag(Qderef(x, &q)) == Q_ATM && Qderef(x, &q).entity == NIL);
-    assert(Qunify_nil(y, &q, 0) == YES && q.sp == 2);
-    Qunbind(1, &q);
-    assert(Qtag(Qderef(y, &q)) == Q_VAR && Qderef(y, &q).entity == x.entity);
-    Qunbind(0, &q);
-    assert(Qunify_gen(y, b, &q, 0) == YES);
-    assert(Qunify_nil(y, &q, 0) == NO && q.sp == 1);
-    assert(Qtag(q.var_area[1]) == Q_LIS && q.var_area[1].entity == 2);
-    int saved = q.sp;
-    assert(Qunify_gen(a, y, &q, 0) == NO);
-    assert(Qderef(x, &q).entity == 2);
-    Qunbind(saved, &q);
-    assert(Qtag(Qderef(x, &q)) == Q_VAR);
-    assert(Qtag(Qderef(y, &q)) == Q_LIS);
+    assert(Qunify_var(x, x, 0) == YES && Qsp[0] == 0);
+    assert(Qunify_var(x, y, 0) == YES && local_stack[0][0] == y.entity);
+    assert(Qunify_var(y, x, 0) == YES && Qsp[0] == 1);
+    assert(Qunify_var(one, y, 0) == YES);
+    assert(Qunify_var(two, x, 0) == NO && Qsp[0] == 2);
+    Qunbind(1, 0);
+    assert(Qtag(Qderef(y, 0)) == Q_VAR && Qderef(y, 0).entity == x.entity);
+    Qunbind(0, 0);
+    assert(Qunify_int(one, 1, 0) == YES);
+    assert(Qunify_int(nil, 0, 0) == NO);
+    assert(Qunify_int((CELL){Q_ANON, 0}, 1, 0) == YES);
+    assert(Qunify_int(x, -42, 0) == YES);
+    assert(Qunify_int(x, -42, 0) == YES && Qsp[0] == 1);
+    assert(Qunify_int(x, 42, 0) == NO);
+    Qunbind(0, 0);
+    assert(Qtag(Qderef(x, 0)) == Q_VAR);
+    assert(Qunify_nil(nil, 0) == YES);
+    assert(Qunify_nil((CELL){Q_ANON, 0}, 0) == YES);
+    assert(Qunify_nil((CELL){Q_ATM, 1}, 0) == NO);
+    assert(Qunify_nil((CELL){Q_INT, 0}, 0) == NO);
+    assert(Qunify_nil(a, 0) == NO);
+    assert(Qsp[0] == 0);
+    assert(Qunify_gen(x, y, 0) == YES);
+    assert(Qunify_nil(y, 0) == YES);
+    assert(Qtag(Qderef(x, 0)) == Q_ATM && Qderef(x, 0).entity == NIL);
+    assert(Qunify_nil(y, 0) == YES && Qsp[0] == 2);
+    Qunbind(1, 0);
+    assert(Qtag(Qderef(y, 0)) == Q_VAR && Qderef(y, 0).entity == x.entity);
+    Qunbind(0, 0);
+    assert(Qunify_gen(y, b, 0) == YES);
+    assert(Qunify_nil(y, 0) == NO && Qsp[0] == 1);
+    assert(Qtag(var_area[0][1]) == Q_LIS && var_area[0][1].entity == 2);
+    int saved = Qsp[0];
+    assert(Qunify_gen(a, y, 0) == NO);
+    assert(Qderef(x, 0).entity == 2);
+    Qunbind(saved, 0);
+    assert(Qtag(Qderef(x, 0)) == Q_VAR);
+    assert(Qtag(Qderef(y, 0)) == Q_LIS);
     cells[1] = nil;
-    assert(Qunify_gen(a, y, &q, 0) == YES);
-    Qunbind(0, &q);
-    assert(Qunify_gen(x, y, &q, 0) == YES);
-    assert(Qunify_gen(x, one, &q, 0) == YES);
-    assert(Qunify_gen(y, two, &q, 0) == NO);
-    assert(Qunify_gen((CELL){Q_ANON, 0}, two, &q, 0) == YES);
-    Qunbind(0, &q);
-    assert(q.sp == 0 && q.wp == 4);
+    assert(Qunify_gen(a, y, 0) == YES);
+    Qunbind(0, 0);
+    assert(Qunify_gen(x, y, 0) == YES);
+    assert(Qunify_gen(x, one, 0) == YES);
+    assert(Qunify_gen(y, two, 0) == NO);
+    assert(Qunify_gen((CELL){Q_ANON, 0}, two, 0) == YES);
+    Qunbind(0, 0);
+    assert(Qsp[0] == 0 && Qwp[0] == 4);
 
     /* A variable chain ending in a compound must return the original cell.
        No runtime dereference or allocation callbacks are installed here. */
@@ -257,12 +301,12 @@ int main(void)
         symbols[i].aux = SIMP;
         symbols[i].name = i == 2 ? "g" : "f";
     }
-    assert(Qunify_atom(one, 1, &q, 0) == NO);
-    assert(Qunify_atom((CELL){Q_ATM, 3}, 1, &q, 0) == YES);
-    assert(Qunify_atom(x, 1, &q, 0) == YES);
-    assert(Qunify_atom(x, 3, &q, 0) == YES);
-    assert(Qunify_atom(x, 2, &q, 0) == NO && q.sp == 1);
-    Qunbind(0, &q);
+    assert(Qunify_atom(one, 1, 0) == NO);
+    assert(Qunify_atom((CELL){Q_ATM, 3}, 1, 0) == YES);
+    assert(Qunify_atom(x, 1, 0) == YES);
+    assert(Qunify_atom(x, 3, 0) == YES);
+    assert(Qunify_atom(x, 2, 0) == NO && Qsp[0] == 1);
+    Qunbind(0, 0);
 
     /* Different symbol cells for f must match without allocating a list. */
     f2[UNIFY_NIL_IDX] = check_nil_tail;
@@ -283,37 +327,41 @@ int main(void)
     assert(Qmatch_open_list(4, ref, 1, 7, 0) == NO);
     assert(Qmatch_scalar_list(4, ref, 1, 0) == YES);
     CELL left = {Q_IDX, 0}, right = {Q_IDX, 5};
-    CELL funs[] = {
+    CELL *funs = work_area[0];
+    CELL initial[] = {
         {Q_FUN | (2u << 8), 1}, {Q_IDX, 3}, x,
         {Q_FUN | (1u << 8), 2}, x,
         {Q_FUN | (2u << 8), 3}, {Q_IDX, 8}, two,
         {Q_FUN | (1u << 8), 2}, one
     };
-    q.work_area = funs;
-    q.wp = 10;
-    assert(Qunify_fun(one, right, &q, 0) == NO);
-    assert(Qunify_fun((CELL){Q_ANON, 0}, right, &q, 0) == YES);
-    assert(Qunify_fun(y, left, &q, 0) == YES);
-    assert(Qunify_fun(y, right, &q, 0) == NO);
-    assert(q.sp == 2 && Qderef(x, &q).entity == 1);
-    Qunbind(1, &q);
-    assert(Qtag(Qderef(x, &q)) == Q_VAR && Qtag(Qderef(y, &q)) == Q_IDX);
+    memcpy(funs, initial, sizeof(initial));
+    Qwp[0] = 10;
+    assert(Qunify_fun(one, right, 0) == NO);
+    assert(Qunify_fun((CELL){Q_ANON, 0}, right, 0) == YES);
+    assert(Qunify_fun(y, left, 0) == YES);
+    assert(Qunify_fun(y, right, 0) == NO);
+    assert(Qsp[0] == 2 && Qderef(x, 0).entity == 1);
+    Qunbind(1, 0);
+    assert(Qtag(Qderef(x, 0)) == Q_VAR && Qtag(Qderef(y, 0)) == Q_IDX);
     funs[7] = one;
-    assert(Qunify_gen(right, y, &q, 0) == YES);
-    Qunbind(0, &q);
+    assert(Qunify_gen(right, y, 0) == YES);
+    Qunbind(0, 0);
     funs[5].entity = 2;
-    assert(Qunify_fun(left, right, &q, 0) == NO && q.sp == 0);
+    assert(Qunify_fun(left, right, 0) == NO && Qsp[0] == 0);
     funs[5] = (CELL){Q_FUN | (1u << 8), 1};
-    assert(Qunify_fun(left, right, &q, 0) == NO && q.sp == 0);
+    assert(Qunify_fun(left, right, 0) == NO && Qsp[0] == 0);
     f3[UNIFY_IDX] = check_runtime_leaf;
     funs[4] = (CELL){Q_REF, 4};
-    assert(Qunify_atom(funs[4], 3, &q, 0) == YES);
-    assert(Qunify_atom(funs[4], 1, &q, 0) == NO);
-    assert(Qunify_int(funs[4], 1, &q, 0) == YES);
-    assert(Qunify_int(funs[4], 3, &q, 0) == NO);
-    assert(Qunify_gen(funs[1], funs[6], &q, 0) == YES);
+    assert(Qunify_atom(funs[4], 3, 0) == YES);
+    assert(Qunify_atom(funs[4], 1, 0) == NO);
+    assert(Qunify_int(funs[4], 1, 0) == YES);
+    assert(Qunify_int(funs[4], 3, 0) == NO);
+    assert(Qunify_gen(funs[1], funs[6], 0) == YES);
     funs[9] = two;
-    assert(Qunify_gen(funs[1], funs[6], &q, 0) == NO);
+    assert(Qunify_gen(funs[1], funs[6], 0) == NO);
+    f3[UNIFY_IDX] = check_equal_leaf;
+    assert(Qunify_nil((CELL){Q_REF, NIL}, 0) == YES);
+    assert(Qunify_nil((CELL){Q_REF, 1}, 0) == NO);
     check_compound_list();
     check_nested_list();
     check_first_shape();

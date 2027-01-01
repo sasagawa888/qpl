@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 export QPL_HOME="$PWD"
 tmp=$(mktemp -d /tmp/qplXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
-gcc -std=gnu11 -O2 -I. verify/quick_unify.c -o "$tmp/unify"
+gcc -std=gnu11 -O2 -pthread -I. verify/quick_unify.c -o "$tmp/unify"
 "$tmp/unify"
 cat > "$tmp/lists.pl" <<'PL'
 baz(X,Y,Z) :- X = [Y|Z].

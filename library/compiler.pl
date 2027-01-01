@@ -956,14 +956,14 @@ cell_name(P,A) :-
 gen_cell_prototype(P) :-
     cell_mode(P,A,_),
     write('static int '),cell_name(P,A),
-    write('(QFrame *, QGoal *, QGoal *, int, int);'),nl,fail.
+    write('(QGoal *, QGoal *, int, int);'),nl,fail.
 gen_cell_prototype(_).
 
 gen_cell_rules(P) :-
     cell_mode(P,A,_),
     quick_rules(P,A,Base,Head,Body,Index),
     write('static int '),cell_name(P,A),
-    write('(QFrame *q, QGoal *goal, QGoal *next, int clause, int th) {'),nl,
+    write('(QGoal *goal, QGoal *next, int clause, int th) {'),nl,
     write('if (clause == '),write(Index),write(') {'),nl,
     gen_cell_head(Base),
     write('return 0; }'),nl,
@@ -979,20 +979,27 @@ gen_cell_head(Args) :-
 
 gen_cell_vars([]).
 gen_cell_vars([X|Xs]) :-
-    write('CELL '),gen_cell_value(X),write(' = Qfresh(q);'),nl,
+    write('CELL '),gen_cell_value(X),write(' = Qfresh(th);'),nl,
     gen_cell_vars(Xs).
 
 gen_cell_value([]) :- !, write('(CELL){Q_ATM,NIL}').
 gen_cell_value([H|T]) :- !,
-    write('Qcons_cell(q,'),gen_cell_value(H),write(','),
-    gen_cell_value(T),write(')').
+    write('Qcons_cell('),gen_cell_value(H),write(','),
+    gen_cell_value(T),write(',th)').
 gen_cell_value(X) :- n_atom_convert(X,C),write(C).
 
 gen_cell_matches([],_).
 gen_cell_matches([X|Xs],I) :-
-    write('if (Qunify_gen(goal->arg['),write(I),write('],'),
-    gen_cell_value(X),write(',q,th) != YES) return -1;'),nl,
+    gen_cell_match(X,I),write(',th) != YES) return -1;'),nl,
     J is I+1, gen_cell_matches(Xs,J).
+
+% cell_mode admits only nil, pairs and compiler variables in heads.
+gen_cell_match([],I) :- !,
+    write('if (Qunify_nil(goal->arg['),write(I),write(']').
+gen_cell_match([H|T],I) :- !,
+    write('if (Qunify_pair(goal->arg['),write(I),write('],'),gen_cell_value([H|T]).
+gen_cell_match(X,I) :-
+    write('if (Qunify_var(goal->arg['),write(I),write('],'),gen_cell_value(X).
 
 gen_cell_body((First,Second)) :- !,
     gen_cell_goal(First,0), gen_cell_goal(Second,1),write('return 2;'),nl.
@@ -1022,15 +1029,15 @@ gen_cell_helpers(P,N) :-
     write('QProof cells;'),nl,
     write('int count = Qstart(&cells, '),write(Rule),write(', '),cell_name(P,A),
     write(', '),write(A),write(', arglist, th);'),nl,
-    write('if (!count || (internal && !cells.closed)) return Q_FALLBACK;'),nl,
-    write('cells.internal = internal;'),nl,
+    write('int result = Q_FALLBACK;'),nl,
+    write('if (count && (!internal || cells.closed)) {'),nl,
     write('QGoal goals[count];'),nl,
-    write('int slots = cells.inputs + 4 * count, trail[slots];'),nl,
-    write('CELL vars[slots], area[cells.frame.wp + 6 * count];'),nl,
-    write('Qattach(&cells,goals,area,vars,trail);'),nl,
+    write('cells.internal = internal; cells.goals = goals; goals[0] = cells.root;'),nl,
     write('if (internal) Sset_state(th);'),nl,
-    write('return user_scbm('),write(N),write(','),write(A),write(',0,arglist,rest,th,&cells);'),nl,
-    write('}'),nl,fail.
+    write('result = user_scbm('),write(N),write(','),write(A),write(',0,arglist,rest,th,&cells);'),nl,
+    write('}'),nl,
+    write('Qleave(cells.base,th);'),nl,
+    write('return result; }'),nl,fail.
 gen_cell_helpers(_,_).
 
 gen_cell_entry(P) :-
@@ -1818,16 +1825,18 @@ gen_quick_write([C],1) :-
     n_property(Body,builtin), Body = write(Y), X == Y, !,
     write('CELL input;'),nl,
     write('if (Qfrom_term(arg1, &input, th)) {'),nl,
-    write('QFrame q; Qinit(&q);'),nl,
-    write('CELL head = {Q_VAR, q.ac++};'),nl,
-    write('if (Qunify_var(input, head, &q, th) == YES) {'),nl,
-    write('int value = Qto_term(Qderef(head, &q));'),nl,
-    write('Qunbind(0, &q);'),nl,
+    write('QMark saved = Qenter(th);'),nl,
+    write('if (Qac[th] < Q_VARSIZE) {'),nl,
+    write('CELL head = Qfresh(th);'),nl,
+    write('int ok = Qunify_var(input, head, th);'),nl,
+    write('int value = Qto_term(Qderef(head, th));'),nl,
+    write('Qleave(saved, th);'),nl,
+    write('if (ok != YES) return NO;'),nl,
     write('Sinc_proof(th);'),nl,
     write('if (Jcall_det(Jmakesys("write"), Jwcons(value,NIL,th), th) == YES)'),nl,
     write('return Jprove_all(rest,Jget_sp(th),th);'),nl,
     write('Jset_ac(save3,th); Junbind(save2,th); Jset_wp(save1,th);'),nl,
-    write('} return NO; }'),nl.
+    write('return NO; } }'),nl.
 gen_quick_write(_,_).
 
 gen_det_clause1([],_,_).

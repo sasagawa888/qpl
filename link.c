@@ -20,6 +20,7 @@ struct object {
 
 static struct object *current, *retired;
 static int registering_library;
+static unsigned query_counter;
 int linked_atoms = NIL;
 
 /* Shadow an existing library atom without overwriting its function pointer. */
@@ -76,6 +77,8 @@ static void retire_object(void)
 /* consult/1 can run in the continuation of compiled code. */
 void close_retired_objects(void)
 {
+    /* init_repl starts a new query even after a nonlocal exit. */
+    ++query_counter;
     while (retired) {
         struct object *old = retired;
         retired = old->next;
@@ -187,6 +190,9 @@ void dynamic_link(int x, int library)
     if (init_state)
         init_state(sp, wp, ac, proof);
 
+    void (*init_query)(const unsigned *) = dlsym(hmod, "init_query_counter");
+    if (init_query)
+        init_query(&query_counter);
     void (*init_variants)(int (*)[THREADSIZE]) = dlsym(hmod, "init_variant_table");
     if (init_variants)
         init_variants(variant);
