@@ -5,7 +5,6 @@
 #define INT_FLAG    1073741824 //#b1000000000000000000000000000000
 #define INT_MASK    1073741823 //#b0111111111111111111111111111111
 
-typedef int (*fn0)();
 typedef int (*fn1)(int);
 typedef int (*fn2)(int , int);
 typedef int (*fn3)(int , int , int);
@@ -13,11 +12,9 @@ typedef int (*fn4)(char*);
 typedef int (*fn5)(int , int , int, int);
 typedef char* (*fn6)(int);
 typedef double (*fn7)(int);
-typedef int (*fn8)(int , int , int , int , int);
 typedef void (*tpred)(char*, int(*pred)(int , int, int), int, int);
 typedef void (*tuser)(char*, int(*user)(int , int), int weight, int spec);
 
-static fn0 f0[NUM_FN0S];
 static fn1 f1[NUM_FN1S];
 static fn2 f2[NUM_FN2S];
 static fn3 f3[NUM_FN3S];
@@ -25,16 +22,10 @@ static fn4 f4[NUM_FN4S];
 static fn5 f5[NUM_FN5S];
 static fn6 f6[NUM_FN6S];
 static fn7 f7[NUM_FN7S];
-static fn8 f8[NUM_FN7S];
 tpred deftpred;
 tuser deftinfix;
-tpred deftsys;
 
 static int dynamic_clause;
-
-void init0(int n, tpred x){
-    f0[n] = (fn0)x;
-}
 
 void init1(int n, tpred x){
     f1[n] = (fn1)x;
@@ -76,28 +67,6 @@ void init_deftinfix(tuser x){
 }
 
 
-static inline int Jcheckgbc(void)
-{
-    return f0[CHECKGBC_IDX]();
-}
-
-static inline int Jgbc(void)
-{
-    return f0[GBC_IDX]();
-}
-
-static inline int Jfreshcell(void)
-{
-    return f0[FRESHCELL_IDX]();
-}
-
-
-
-static inline int Jemergency_stop(void) {
-    return f0[EMERGENCY_STOP_IDX]();
-}
-
-
 /* Older loaders leave this unset and use the function tables. */
 static cell *Jheap;
 
@@ -123,14 +92,6 @@ static inline int Jcaddr(int x) {
     return Jcar(Jcdr(Jcdr(x)));
 }
 
-static inline int Jcaar(int x) {
-    return f1[CAAR_IDX](x);
-}
-
-static inline int Jcadar(int x) {
-    return f1[CADAR_IDX](x);
-}
-
 static inline int Jprint(int x) {
     return f1[PRINT_IDX](x);
 }
@@ -151,10 +112,6 @@ static inline int Jlength(int x) {
 
 static inline int Jget_int(int x) {
     return x >= 0 ? (x & INT_MASK) : x;
-}
-
-static inline int Jlist1(int x) {
-    return f1[LIST1_IDX](x);
 }
 
 static inline int Jrandom(int th) {
@@ -254,10 +211,6 @@ static inline int Jarity_count(int x) {
 }
 
 
-static inline int Jdebug(x) {
-    return f1[DEBUG_IDX](x);
-}
-
 static inline int Jget_prop(x) {
     return f1[GET_PROP_IDX](x);
 }
@@ -277,15 +230,6 @@ static inline int Jget_arg(int x) {
 
 static inline int Jcons(int x, int y) {
     return f2[CONS_IDX](x, y);
-}
-
-
-static inline int Jeqp(int x, int y) {
-    return f2[EQP_IDX](x, y);
-}
-
-static inline int Jequalp(int x, int y) {
-    return f2[EQUALP_IDX](x, y);
 }
 
 
@@ -314,32 +258,10 @@ static inline int Jlistcons(int x, int y) {
     return f2[LISTCONS_IDX](x, y);
 }
 
-static inline int Jlist2(int x, int y) {
-    return f2[LIST2_IDX](x, y);
-}
-
-static inline int Jset_car(int x, int y) {
-    return f2[SET_CAR_IDX](x, y);
-}
-
 static inline int Jset_cdr(int x, int y) {
     if (!Jheap) return f2[SET_CDR_IDX](x, y);
     Jheap[x].val.cdr.intnum = y;
     return x;
-}
-
-
-static inline int Jset_aux(int x, int y) {
-    return f2[SET_AUX_IDX](x, y);
-}
-
-static inline int Jnot_numeqp(int x, int y) {
-    return f2[NOT_NUMEQP_IDX](x, y);
-}
-
-
-static inline int Jset_var(int x, int y) {
-    return f2[SET_VAR_IDX](x, y);
 }
 
 
@@ -413,11 +335,6 @@ static inline int Jwork_cell(int x, int y, int aux, int th) {
     return Jinit_work_cell(Jwp[th]++, x, y, aux);
 }
 
-static inline int Jwlist1(int x, int th) {
-    return f2[WLIST1_IDX](x,th);
-}
-
-
 static inline int Jsin(int x, int th) {
     return f2[SIN_IDX](x, th);
 }
@@ -478,11 +395,6 @@ static inline int Jcomplement(int x, int th) {
 
 static inline int Junify_nil(int x, int th) {
     return f2[UNIFY_NIL_IDX](x, th);
-}
-
-
-static inline int Jcopy_work(int x, int th) {
-    return f2[COPY_WORK_IDX](x, th);
 }
 
 
@@ -569,10 +481,6 @@ static inline int Jwlist2(int x, int y, int th) {
 }
 
 
-static inline int Jaddtail_body(int x, int y, int th) {
-    return f3[ADDTAIL_BODY_IDX](x, y, th);
-}
-
 static inline int Jplus(int x, int y, int th) {
     return f3[PLUS_IDX](x, y, th);
 }
@@ -588,15 +496,6 @@ static inline int Jmult(int x, int y, int th) {
 static inline int Jdivide(int x, int y, int th) {
     return f3[DIVIDE_IDX](x, y, th);
 }
-
-static inline int Jremainder(int x, int y, int th) {
-    return f3[REMAINDER_IDX](x, y, th);
-}
-
-static inline int Jquotient(int x, int y, int th) {
-    return f3[QUOTIENT_IDX](x, y, th);
-}
-
 
 static inline int Jmod(int x, int y, int th) {
     return f3[MOD_IDX](x, y, th);
@@ -635,11 +534,6 @@ static inline int Jround(int x, int y, int th) {
 static inline int Jdiv(int x, int y, int th) {
     return f3[DIV_IDX](x, y, th);
 }
-
-static inline int Jcall_nondet(int x, int y, int th) {
-    return f3[CALL_NONDET_IDX](x, y, th);
-}
-
 
 static inline int Jcall_det(int x, int y, int th) {
     return f3[CALL_DET_IDX](x, y, th);

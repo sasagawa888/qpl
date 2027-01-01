@@ -121,7 +121,6 @@ void dynamic_link(int x, int library)
     char str[256] = { "./" };
     void *hmod;
 
-    int (*init_f0)(int x, tpred y);
     int (*init_f1)(int x, tpred y);
     int (*init_f2)(int x, tpred y);
     int (*init_f3)(int x, tpred y);
@@ -145,7 +144,6 @@ void dynamic_link(int x, int library)
         exception(SYSTEM_ERR, makestr("load"), x, 0);
         return;
     }
-    init_f0 = dlsym(hmod, "init0");
     init_f1 = dlsym(hmod, "init1");
     init_f2 = dlsym(hmod, "init2");
     init_f3 = dlsym(hmod, "init3");
@@ -158,7 +156,7 @@ void dynamic_link(int x, int library)
     init_tpredicate = dlsym(hmod, "init_tpredicate");
     init_declare = dlsym(hmod, "init_declare");
 
-    if (!init_f0 || !init_f1 || !init_f2 || !init_f3 || !init_f4 ||
+    if (!init_f1 || !init_f2 || !init_f3 || !init_f4 ||
         !init_f5 || !init_f6 || !init_f7 || !init_deftpred ||
         !init_deftinfix || !init_tpredicate || !init_declare) {
         dlclose(hmod);
@@ -211,22 +209,11 @@ void dynamic_link(int x, int library)
     if (init_answers)
         init_answers(predicate_answers);
 
-    //argument-0 type
-    init_f0(CHECKGBC_IDX, (tpred) checkgbc);
-    init_f0(GBC_IDX, (tpred) gbc);
-    init_f0(FRESHCELL_IDX, (tpred) freshcell);
-    init_f0(EMERGENCY_STOP_IDX, (tpred) emergency_stop);
-
     //argument-1 type
     init_f1(CAR_IDX, (tpred) car);
     init_f1(CDR_IDX, (tpred) cdr);
-    init_f1(CADR_IDX, (tpred) cadr);
-    init_f1(CADDR_IDX, (tpred) caddr);
-    init_f1(CAAR_IDX, (tpred) caar);
-    init_f1(CADAR_IDX, (tpred) cadar);
     init_f1(PRINT_IDX, (tpred) print);
     init_f1(LENGTH_IDX, (tpred) length);
-    init_f1(GET_INT_IDX, (tpred) get_int);
     init_f1(LISTP_IDX, (tpred) listp);
     init_f1(STRUCTUREP_IDX, (tpred) structurep);
     init_f1(VARIABLEP_IDX, (tpred) variablep);
@@ -235,12 +222,10 @@ void dynamic_link(int x, int library)
     init_f1(GET_AC_IDX, (tpred) get_ac);
     init_f1(INC_PROOF_IDX, (tpred) inc_proof);
     init_f1(MAKEVARIANT_IDX, (tpred) makevariant);
-    init_f1(LIST1_IDX, (tpred) list1);
     init_f1(RANDOM_IDX, (tpred) f_random);
     init_f1(ADD_DYNAMIC_IDX, (tpred) add_dynamic);
     init_f1(BIGX_TO_PARMANENT_IDX, (tpred) bigx_to_parmanent);
     init_f1(ARITY_COUNT_IDX, (tpred) arity_count);
-    init_f1(DEBUG_IDX, (tpred) debug);
     init_f1(GET_PROP_IDX, (tpred) get_prop);
     init_f1(GET_PRED_IDX, (tpred) get_pred);
     init_f1(GET_ARG_IDX, (tpred) get_arg);
@@ -248,27 +233,18 @@ void dynamic_link(int x, int library)
     
     //argument-2 type
     init_f2(CONS_IDX, (tpred) cons);
-    init_f2(EQP_IDX, (tpred) eqp);
-    init_f2(EQUALP_IDX, (tpred) equalp);
     init_f2(NUMEQP_IDX, (tpred) numeqp);
     init_f2(SMALLERP_IDX, (tpred) smallerp);
     init_f2(EQSMALLERP_IDX, (tpred) eqsmallerp);
     init_f2(GREATERP_IDX, (tpred) greaterp);
     init_f2(EQGREATERP_IDX, (tpred) eqgreaterp);
     init_f2(LISTCONS_IDX, (tpred) listcons);
-    init_f2(LIST2_IDX, (tpred) list2);
-    init_f2(SET_CAR_IDX, (tpred) set_car);
     init_f2(SET_CDR_IDX, (tpred) set_cdr);
-    init_f2(SET_AUX_IDX, (tpred) set_aux);
-    init_f2(NOT_NUMEQP_IDX, (tpred) not_numeqp);
-    init_f2(SET_VAR_IDX, (tpred) set_var);
     init_f2(NTH_IDX, (tpred) nth);
     init_f2(UNBIND_IDX, (tpred) unbind);
-    init_f2(SET_SP_IDX, (tpred) set_sp);
     init_f2(SET_WP_IDX, (tpred) set_wp);
     init_f2(SET_AC_IDX, (tpred) set_ac);
     init_f2(DEREF_IDX, (tpred) deref);
-    init_f2(WLIST1_IDX, (tpred) wlist1);
     init_f2(SIN_IDX, (tpred) f_sin);
     init_f2(ASIN_IDX, (tpred) f_asin);
     init_f2(COS_IDX, (tpred) f_cos);
@@ -284,7 +260,6 @@ void dynamic_link(int x, int library)
     init_f2(ABS_IDX, (tpred) f_abs);
     init_f2(COMPLEMENT_IDX, (tpred) f_complement);
     init_f2(UNIFY_NIL_IDX, (tpred) unify_nil);
-    init_f2(COPY_WORK_IDX, (tpred) copy_work);
     init_f2(SET_PROOF_IDX, (tpred) set_proof);
     init_f2(CLAUSE_WITH_ARITY_IDX, (tpred) clause_with_arity);
     
@@ -298,7 +273,6 @@ void dynamic_link(int x, int library)
     init_f3(UNIFY_PAIR_IDX, (tpred) unify_pair);
     init_f3(UNIFY_VAR_IDX, (tpred) unify_var);
     init_f3(UNIFY_INT_IDX, (tpred) unify_int);
-    init_f3(UNIFY_FLT_IDX, (tpred) unify_flt);
     init_f3(UNIFY_LONG_IDX, (tpred) unify_long);
     init_f3(UNIFY_BIG_IDX, (tpred) unify_big);
     init_f3(UNIFY_STR_IDX, (tpred) unify_str);
@@ -306,13 +280,10 @@ void dynamic_link(int x, int library)
     init_f3(PROVE_ALL_IDX, (tpred) prove_all);
     init_f3(WCONS_IDX, (tpred) wcons);
     init_f3(WLIST2_IDX, (tpred) wlist2);
-    init_f3(ADDTAIL_BODY_IDX, (tpred) addtail_body);
     init_f3(PLUS_IDX, (tpred) f_plus);
     init_f3(MINUS_IDX, (tpred) f_minus);
     init_f3(MULT_IDX, (tpred) f_mult);
     init_f3(DIVIDE_IDX, (tpred) f_divide);
-    init_f3(REMAINDER_IDX, (tpred) s_remainder);
-    init_f3(QUOTIENT_IDX, (tpred) quotient);
     init_f3(MOD_IDX, (tpred) f_mod);
     init_f3(EXPT_IDX, (tpred) f_expt);
     init_f3(LEFTSHIFT_IDX, (tpred) f_leftshift);
@@ -322,7 +293,6 @@ void dynamic_link(int x, int library)
     init_f3(XOR_IDX, (tpred) f_xor);
     init_f3(ROUND_IDX, (tpred) f_round);
     init_f3(DIV_IDX, (tpred) f_div);
-    init_f3(CALL_NONDET_IDX, (tpred) call_nondet);
     init_f3(CALL_DET_IDX, (tpred) call_det);
     
 
@@ -351,9 +321,6 @@ void dynamic_link(int x, int library)
 
     /* argument-1 return double */
     init_f7(GET_FLT_IDX, (tpred) get_flt);
-
-    /* argument 5 */
-    //non
 
     init_deftpred((tpred) defcompiled);
     init_deftinfix((tuser) definfixcomp);
