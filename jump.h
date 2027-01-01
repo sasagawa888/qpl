@@ -5,16 +5,6 @@
 #define INT_FLAG    1073741824 //#b1000000000000000000000000000000
 #define INT_MASK    1073741823 //#b0111111111111111111111111111111
 
-typedef int (*fn1)(int);
-typedef int (*fn2)(int , int);
-typedef int (*fn3)(int , int , int);
-typedef int (*fn4)(char*);
-typedef int (*fn5)(int , int , int, int);
-typedef char* (*fn6)(int);
-typedef double (*fn7)(int);
-typedef void (*tpred)(char*, int(*pred)(int , int, int), int, int);
-typedef void (*tuser)(char*, int(*user)(int , int), int weight, int spec);
-
 static fn1 f1[NUM_FN1S];
 static fn2 f2[NUM_FN2S];
 static fn3 f3[NUM_FN3S];
@@ -23,47 +13,47 @@ static fn5 f5[NUM_FN5S];
 static fn6 f6[NUM_FN6S];
 static fn7 f7[NUM_FN7S];
 tpred deftpred;
-tuser deftinfix;
+tpred deftinfix;
 
 static int dynamic_clause;
 
-void init1(int n, tpred x){
-    f1[n] = (fn1)x;
+void init1(int n, fn1 x){
+    f1[n] = x;
 }
 
-void init2(int n, tpred x){
-    f2[n] = (fn2)x;
+void init2(int n, fn2 x){
+    f2[n] = x;
 }
 
-void init3(int n, tpred x){
-    f3[n] = (fn3)x;
+void init3(int n, fn3 x){
+    f3[n] = x;
 }
 
-void init4(int n, tpred x){
-    f4[n] = (fn4)x;
+void init4(int n, fn4 x){
+    f4[n] = x;
 }
 
-void init5(int n, tpred x){
-    f5[n] = (fn5)x;
+void init5(int n, fn5 x){
+    f5[n] = x;
 }
 
-void init6(int n, tpred x){
-    f6[n] = (fn6)x;
+void init6(int n, fn6 x){
+    f6[n] = x;
 }
 
-void init7(int n, tpred x){
-    f7[n] = (fn7)x;
+void init7(int n, fn7 x){
+    f7[n] = x;
 }
 
 
 //for define compiled builtin predicate
 void init_deftpred(tpred x){
-    deftpred = (tpred)x;
+    deftpred = x;
 }
 
 //for define infix compiled builtin predicate
-void init_deftinfix(tuser x){
-    deftinfix = (tuser)x;
+void init_deftinfix(tpred x){
+    deftinfix = x;
 }
 
 

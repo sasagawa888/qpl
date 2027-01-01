@@ -4,9 +4,28 @@
 #include "scbm.h"
 
 
-typedef void (*tpred)(char *, int (*pred)(int, int, int), int, int);
-typedef void (*tuser)(char *, int (*user)(int, int), int weight, int spec);
+static int linked_print(int x)
+{
+    print(x);
+    return 0;
+}
 
+static int linked_unbind(int x, int th)
+{
+    unbind(x, th);
+    return 0;
+}
+
+static int linked_errorcomp(int errnum, int name, int arg)
+{
+    errorcomp(errnum, name, arg);
+    return 0;
+}
+
+static int linked_f_complement(int x, int th)
+{
+    return f_complement(x, NIL, th);
+}
 
 char *get_name(int x)
 {
@@ -121,17 +140,17 @@ void dynamic_link(int x, int library)
     char str[256] = { "./" };
     void *hmod;
 
-    int (*init_f1)(int x, tpred y);
-    int (*init_f2)(int x, tpred y);
-    int (*init_f3)(int x, tpred y);
-    int (*init_f4)(int x, tpred y);
-    int (*init_f5)(int x, tpred y);
-    int (*init_f6)(int x, tpred y);
-    int (*init_f7)(int x, tpred y);
+    void (*init_f1)(int, fn1);
+    void (*init_f2)(int, fn2);
+    void (*init_f3)(int, fn3);
+    void (*init_f4)(int, fn4);
+    void (*init_f5)(int, fn5);
+    void (*init_f6)(int, fn6);
+    void (*init_f7)(int, fn7);
     void (*init_deftpred)(tpred x);
-    void (*init_deftinfix)(tuser x);
-    void (*init_tpredicate)();
-    void (*init_declare)();
+    void (*init_deftinfix)(tpred x);
+    void (*init_tpredicate)(void);
+    void (*init_declare)(void);
 
     if (strstr(GET_NAME(x), "/"))
 	strcpy(str, GET_NAME(x));
@@ -210,120 +229,120 @@ void dynamic_link(int x, int library)
         init_answers(predicate_answers);
 
     //argument-1 type
-    init_f1(CAR_IDX, (tpred) car);
-    init_f1(CDR_IDX, (tpred) cdr);
-    init_f1(PRINT_IDX, (tpred) print);
-    init_f1(LENGTH_IDX, (tpred) length);
-    init_f1(LISTP_IDX, (tpred) listp);
-    init_f1(STRUCTUREP_IDX, (tpred) structurep);
-    init_f1(VARIABLEP_IDX, (tpred) variablep);
-    init_f1(GET_SP_IDX, (tpred) get_sp);
-    init_f1(GET_WP_IDX, (tpred) get_wp);
-    init_f1(GET_AC_IDX, (tpred) get_ac);
-    init_f1(INC_PROOF_IDX, (tpred) inc_proof);
-    init_f1(MAKEVARIANT_IDX, (tpred) makevariant);
-    init_f1(RANDOM_IDX, (tpred) f_random);
-    init_f1(ADD_DYNAMIC_IDX, (tpred) add_dynamic);
-    init_f1(BIGX_TO_PARMANENT_IDX, (tpred) bigx_to_parmanent);
-    init_f1(ARITY_COUNT_IDX, (tpred) arity_count);
-    init_f1(GET_PROP_IDX, (tpred) get_prop);
-    init_f1(GET_PRED_IDX, (tpred) get_pred);
-    init_f1(GET_ARG_IDX, (tpred) get_arg);
+    init_f1(CAR_IDX, car);
+    init_f1(CDR_IDX, cdr);
+    init_f1(PRINT_IDX, linked_print);
+    init_f1(LENGTH_IDX, length);
+    init_f1(LISTP_IDX, listp);
+    init_f1(STRUCTUREP_IDX, structurep);
+    init_f1(VARIABLEP_IDX, variablep);
+    init_f1(GET_SP_IDX, get_sp);
+    init_f1(GET_WP_IDX, get_wp);
+    init_f1(GET_AC_IDX, get_ac);
+    init_f1(INC_PROOF_IDX, inc_proof);
+    init_f1(MAKEVARIANT_IDX, makevariant);
+    init_f1(RANDOM_IDX, f_random);
+    init_f1(ADD_DYNAMIC_IDX, add_dynamic);
+    init_f1(BIGX_TO_PARMANENT_IDX, bigx_to_parmanent);
+    init_f1(ARITY_COUNT_IDX, arity_count);
+    init_f1(GET_PROP_IDX, get_prop);
+    init_f1(GET_PRED_IDX, get_pred);
+    init_f1(GET_ARG_IDX, get_arg);
 
     
     //argument-2 type
-    init_f2(CONS_IDX, (tpred) cons);
-    init_f2(NUMEQP_IDX, (tpred) numeqp);
-    init_f2(SMALLERP_IDX, (tpred) smallerp);
-    init_f2(EQSMALLERP_IDX, (tpred) eqsmallerp);
-    init_f2(GREATERP_IDX, (tpred) greaterp);
-    init_f2(EQGREATERP_IDX, (tpred) eqgreaterp);
-    init_f2(LISTCONS_IDX, (tpred) listcons);
-    init_f2(SET_CDR_IDX, (tpred) set_cdr);
-    init_f2(NTH_IDX, (tpred) nth);
-    init_f2(UNBIND_IDX, (tpred) unbind);
-    init_f2(SET_WP_IDX, (tpred) set_wp);
-    init_f2(SET_AC_IDX, (tpred) set_ac);
-    init_f2(DEREF_IDX, (tpred) deref);
-    init_f2(SIN_IDX, (tpred) f_sin);
-    init_f2(ASIN_IDX, (tpred) f_asin);
-    init_f2(COS_IDX, (tpred) f_cos);
-    init_f2(ACOS_IDX, (tpred) f_acos);
-    init_f2(TAN_IDX, (tpred) f_tan);
-    init_f2(ATAN_IDX, (tpred) f_atan);
-    init_f2(EXP_IDX, (tpred) f_exp);
-    init_f2(LOG_IDX, (tpred) f_log);
-    init_f2(LN_IDX, (tpred) f_ln);
-    init_f2(RANDI_IDX, (tpred) f_randi);
-    init_f2(SQRT_IDX, (tpred) f_sqrt);
-    init_f2(INTEGER_IDX, (tpred) f_integer);
-    init_f2(ABS_IDX, (tpred) f_abs);
-    init_f2(COMPLEMENT_IDX, (tpred) f_complement);
-    init_f2(UNIFY_NIL_IDX, (tpred) unify_nil);
-    init_f2(SET_PROOF_IDX, (tpred) set_proof);
-    init_f2(CLAUSE_WITH_ARITY_IDX, (tpred) clause_with_arity);
+    init_f2(CONS_IDX, cons);
+    init_f2(NUMEQP_IDX, numeqp);
+    init_f2(SMALLERP_IDX, smallerp);
+    init_f2(EQSMALLERP_IDX, eqsmallerp);
+    init_f2(GREATERP_IDX, greaterp);
+    init_f2(EQGREATERP_IDX, eqgreaterp);
+    init_f2(LISTCONS_IDX, listcons);
+    init_f2(SET_CDR_IDX, set_cdr);
+    init_f2(NTH_IDX, nth);
+    init_f2(UNBIND_IDX, linked_unbind);
+    init_f2(SET_WP_IDX, set_wp);
+    init_f2(SET_AC_IDX, set_ac);
+    init_f2(DEREF_IDX, deref);
+    init_f2(SIN_IDX, f_sin);
+    init_f2(ASIN_IDX, f_asin);
+    init_f2(COS_IDX, f_cos);
+    init_f2(ACOS_IDX, f_acos);
+    init_f2(TAN_IDX, f_tan);
+    init_f2(ATAN_IDX, f_atan);
+    init_f2(EXP_IDX, f_exp);
+    init_f2(LOG_IDX, f_log);
+    init_f2(LN_IDX, f_ln);
+    init_f2(RANDI_IDX, f_randi);
+    init_f2(SQRT_IDX, f_sqrt);
+    init_f2(INTEGER_IDX, f_integer);
+    init_f2(ABS_IDX, f_abs);
+    init_f2(COMPLEMENT_IDX, linked_f_complement);
+    init_f2(UNIFY_NIL_IDX, unify_nil);
+    init_f2(SET_PROOF_IDX, set_proof);
+    init_f2(CLAUSE_WITH_ARITY_IDX, clause_with_arity);
     
 
 
     //argument-3
-    init_f3(LIST3_IDX, (tpred) list3);
-    init_f3(ERRORCOMP_IDX, (tpred) errorcomp);
-    init_f3(WLISTCONS_IDX, (tpred) wlistcons);
-    init_f3(UNIFY_IDX, (tpred) unify_gen);
-    init_f3(UNIFY_PAIR_IDX, (tpred) unify_pair);
-    init_f3(UNIFY_VAR_IDX, (tpred) unify_var);
-    init_f3(UNIFY_INT_IDX, (tpred) unify_int);
-    init_f3(UNIFY_LONG_IDX, (tpred) unify_long);
-    init_f3(UNIFY_BIG_IDX, (tpred) unify_big);
-    init_f3(UNIFY_STR_IDX, (tpred) unify_str);
-    init_f3(UNIFY_ATOM_IDX, (tpred) unify_atom);
-    init_f3(PROVE_ALL_IDX, (tpred) prove_all);
-    init_f3(WCONS_IDX, (tpred) wcons);
-    init_f3(WLIST2_IDX, (tpred) wlist2);
-    init_f3(PLUS_IDX, (tpred) f_plus);
-    init_f3(MINUS_IDX, (tpred) f_minus);
-    init_f3(MULT_IDX, (tpred) f_mult);
-    init_f3(DIVIDE_IDX, (tpred) f_divide);
-    init_f3(MOD_IDX, (tpred) f_mod);
-    init_f3(EXPT_IDX, (tpred) f_expt);
-    init_f3(LEFTSHIFT_IDX, (tpred) f_leftshift);
-    init_f3(RIGHTSHIFT_IDX, (tpred) f_rightshift);
-    init_f3(LOGICALAND_IDX, (tpred) f_logicaland);
-    init_f3(LOGICALOR_IDX, (tpred) f_logicalor);
-    init_f3(XOR_IDX, (tpred) f_xor);
-    init_f3(ROUND_IDX, (tpred) f_round);
-    init_f3(DIV_IDX, (tpred) f_div);
-    init_f3(CALL_DET_IDX, (tpred) call_det);
+    init_f3(LIST3_IDX, list3);
+    init_f3(ERRORCOMP_IDX, linked_errorcomp);
+    init_f3(WLISTCONS_IDX, wlistcons);
+    init_f3(UNIFY_IDX, unify_gen);
+    init_f3(UNIFY_PAIR_IDX, unify_pair);
+    init_f3(UNIFY_VAR_IDX, unify_var);
+    init_f3(UNIFY_INT_IDX, unify_int);
+    init_f3(UNIFY_LONG_IDX, unify_long);
+    init_f3(UNIFY_BIG_IDX, unify_big);
+    init_f3(UNIFY_STR_IDX, unify_str);
+    init_f3(UNIFY_ATOM_IDX, unify_atom);
+    init_f3(PROVE_ALL_IDX, prove_all);
+    init_f3(WCONS_IDX, wcons);
+    init_f3(WLIST2_IDX, wlist2);
+    init_f3(PLUS_IDX, f_plus);
+    init_f3(MINUS_IDX, f_minus);
+    init_f3(MULT_IDX, f_mult);
+    init_f3(DIVIDE_IDX, f_divide);
+    init_f3(MOD_IDX, f_mod);
+    init_f3(EXPT_IDX, f_expt);
+    init_f3(LEFTSHIFT_IDX, f_leftshift);
+    init_f3(RIGHTSHIFT_IDX, f_rightshift);
+    init_f3(LOGICALAND_IDX, f_logicaland);
+    init_f3(LOGICALOR_IDX, f_logicalor);
+    init_f3(XOR_IDX, f_xor);
+    init_f3(ROUND_IDX, f_round);
+    init_f3(DIV_IDX, f_div);
+    init_f3(CALL_DET_IDX, call_det);
     
 
     //argument-1 string type
-    init_f4(MAKECONST_IDX, (tpred) makeconst);
-    init_f4(MAKEPRED_IDX, (tpred) makepred);
-    init_f4(MAKEVAR_IDX, (tpred) makevar);
-    init_f4(MAKEANONY_IDX, (tpred) makeanony);
-    init_f4(MAKESTRFLT_IDX, (tpred) makestrflt);
-    init_f4(MAKECOMP_IDX, (tpred) makecomp);
-    init_f4(MAKESYS_IDX, (tpred) makesys);
-    init_f4(MAKEOPE_IDX, (tpred) makeope);
-    init_f4(MAKEUSER_IDX, (tpred) makeuser);
-    init_f4(MAKESTRLONG_IDX, (tpred) makestrlong);
-    init_f4(MAKEBIGX_IDX, (tpred) makebigx);
-    init_f4(MAKESTR_IDX, (tpred) makestr);
-    init_f4(MAKEFUNC_IDX, (tpred) makefunc);
+    init_f4(MAKECONST_IDX, makeconst);
+    init_f4(MAKEPRED_IDX, makepred);
+    init_f4(MAKEVAR_IDX, makevar);
+    init_f4(MAKEANONY_IDX, makeanony);
+    init_f4(MAKESTRFLT_IDX, makestrflt);
+    init_f4(MAKECOMP_IDX, makecomp);
+    init_f4(MAKESYS_IDX, makesys);
+    init_f4(MAKEOPE_IDX, makeope);
+    init_f4(MAKEUSER_IDX, makeuser);
+    init_f4(MAKESTRLONG_IDX, makestrlong);
+    init_f4(MAKEBIGX_IDX, makebigx);
+    init_f4(MAKESTR_IDX, makestr);
+    init_f4(MAKEFUNC_IDX, makefunc);
 
     /* argument 4 */
-    init_f5(CALLSUBR_IDX, (tpred) callsubr);
-    init_f5(WLIST3_IDX, (tpred) wlist3);
+    init_f5(CALLSUBR_IDX, callsubr);
+    init_f5(WLIST3_IDX, wlist3);
     
 
     /* argument-1 return char* */
-    init_f6(GETNAME_IDX, (tpred) get_name);
+    init_f6(GETNAME_IDX, get_name);
 
     /* argument-1 return double */
-    init_f7(GET_FLT_IDX, (tpred) get_flt);
+    init_f7(GET_FLT_IDX, get_flt);
 
-    init_deftpred((tpred) defcompiled);
-    init_deftinfix((tuser) definfixcomp);
+    init_deftpred(defcompiled);
+    init_deftinfix(definfixcomp);
     registering_library = library;
     init_tpredicate();
     registering_library = 0;

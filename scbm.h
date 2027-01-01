@@ -164,6 +164,15 @@ typedef struct cursor {
 } cursor;
 
 
+typedef int (*fn1)(int);
+typedef int (*fn2)(int , int);
+typedef int (*fn3)(int , int , int);
+typedef int (*fn4)(char*);
+typedef int (*fn5)(int , int , int, int);
+typedef char* (*fn6)(int);
+typedef double (*fn7)(int);
+typedef void (*tpred)(char *, int (*pred)(int, int, int), int, int);
+
 enum { CAR_IDX, CDR_IDX, PRINT_IDX, LENGTH_IDX, RANDOM_IDX, LISTP_IDX, STRUCTUREP_IDX,
        VARIABLEP_IDX, GET_SP_IDX, GET_WP_IDX, GET_AC_IDX, INC_PROOF_IDX,
        MAKEVARIANT_IDX, ADD_DYNAMIC_IDX, BIGX_TO_PARMANENT_IDX, ARITY_COUNT_IDX,
