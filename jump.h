@@ -1247,3 +1247,88 @@ static inline void Srepair(int x, int th)
 
 //-----------Quick-Prolog---------------------
 
+#include <stdint.h>
+
+typedef struct {
+    uint32_t info;
+    int32_t entity;
+} CELL;
+
+_Static_assert(sizeof(CELL) == 8, "Quick-Prolog cell size");
+#define Qtag(x) ((x).info & 0xffu)
+#define Qarity(x) (((x).info >> 8) & 0xffu)
+enum { Q_INT, Q_ATM, Q_VAR, Q_ANON };
+
+/* A unary write clause needs at most an input variable and a head
+   variable. Keep the frame local to each invocation, including reentry. */
+enum { Q_CAPACITY = 2 };
+typedef struct {
+    CELL var_area[Q_CAPACITY];
+    int local_stack[Q_CAPACITY];
+    int ac, sp;
+} QFrame;
+
+static inline void Qinit(QFrame *q)
+{
+    q->ac = q->sp = 0;
+    for (int i = 0; i < Q_CAPACITY; ++i)
+        q->var_area[i] = (CELL){Q_VAR, i};
+}
+
+static inline CELL Qderef(CELL x, const QFrame *q)
+{
+    while (Qtag(x) == Q_VAR) {
+        CELL next = q->var_area[x.entity];
+        if (Qtag(next) == Q_VAR && next.entity == x.entity)
+            break;
+        x = next;
+    }
+    return x;
+}
+
+static inline void Qunbind(int saved_sp, QFrame *q)
+{
+    while (q->sp > saved_sp) {
+        int i = q->local_stack[--q->sp];
+        q->var_area[i] = (CELL){Q_VAR, i};
+    }
+}
+
+/* Only small integers and atoms cross this boundary for now. */
+static inline int Qto_term(CELL x)
+{
+    return Qtag(x) == Q_INT ? Jmakeint(x.entity) : x.entity;
+}
+
+static inline int Qunify_var(CELL x, CELL y, QFrame *q, int th)
+{
+    if (Qtag(x) == Q_ANON || Qtag(y) == Q_ANON)
+        return YES;
+    x = Qderef(x, q);
+    y = Qderef(y, q);
+    if (Qtag(x) != Q_VAR) {
+        if (Qtag(y) != Q_VAR)
+            return Junify(Qto_term(x), Qto_term(y), th);
+        CELL tmp = x;
+        x = y;
+        y = tmp;
+    }
+    if (Qtag(y) == Q_VAR && x.entity == y.entity)
+        return YES;
+    /* Each slot can be trailed only once before it is unbound. */
+    q->local_stack[q->sp++] = x.entity;
+    q->var_area[x.entity] = y;
+    return YES;
+}
+
+static inline int Qfrom_term(int term, CELL *x, int th)
+{
+    int v = Jderef_tail(term, th);
+    if (v < 0 || v >= INT_FLAG)
+        *x = (CELL){Q_INT, Jget_int(v)};
+    else if (Jatomp(v))
+        *x = (CELL){Q_ATM, v};
+    else
+        return 0;
+    return 1;
+}

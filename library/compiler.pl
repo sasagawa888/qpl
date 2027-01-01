@@ -1568,7 +1568,28 @@ gen_det_arity(P,A) :-
 gen_det_clause(P,A) :-
     gen_var_assign(1,A),
 	n_clause_with_arity(P,A,C),
+    gen_quick_write(C,A),
     gen_det_clause1(C,A,0).
+
+% Keep the ordinary clause for arguments outside the CELL subset.
+gen_quick_write([C],1) :-
+    n_variable_convert(C,Clause),
+    Clause = (Head :- Body),
+    Head =.. [_,X], n_compiler_variable(X),
+    n_property(Body,builtin), Body = write(Y), X == Y, !,
+    write('CELL input;'),nl,
+    write('if (Qfrom_term(arg1, &input, th)) {'),nl,
+    write('QFrame q; Qinit(&q);'),nl,
+    write('CELL head = {Q_VAR, q.ac++};'),nl,
+    write('if (Qunify_var(input, head, &q, th) == YES) {'),nl,
+    write('int value = Qto_term(Qderef(head, &q));'),nl,
+    write('Qunbind(0, &q);'),nl,
+    write('Sinc_proof(th);'),nl,
+    write('if (Jcall_det(Jmakesys("write"), Jwcons(value,NIL,th), th) == YES)'),nl,
+    write('return Jprove_all(rest,Jget_sp(th),th);'),nl,
+    write('Jset_ac(save3,th); Junbind(save2,th); Jset_wp(save1,th);'),nl,
+    write('} return NO; }'),nl.
+gen_quick_write(_,_).
 
 gen_det_clause1([],_,_).
 gen_det_clause1([C|Cs],A,M) :-
