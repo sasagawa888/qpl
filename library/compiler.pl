@@ -2681,6 +2681,15 @@ gen_det_body(X) :-
     write('Junbind(save2,th);'),nl,
     write('Jset_wp(save1,th);'),nl.
 
+% Match a single pair while keeping its fields in the runtime.
+gen_det_goal(X = [H|T]) :-
+    n_compiler_variable(X),
+    n_compiler_variable(H),
+    n_compiler_variable(T), !,
+    gen_inline_test,
+    write('Qmatch_pair('),gen_a_argument(X),write(','),
+    gen_a_argument(H),write(','),gen_a_argument(T),write(',th)==YES)').
+
 % A standalone equality can keep its literal in a clause-local CELL array.
 gen_det_goal(X = L) :-
     n_compiler_variable(X),

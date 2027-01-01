@@ -1409,6 +1409,20 @@ static inline int Qexport_value(CELL value, const CELL *area, int size, int th)
     return result;
 }
 
+/* Match X = [H|T] without copying an existing pair. Keep both fields
+   as runtime terms so open tails and shared variables retain their identity.
+   The generated clause owns the trail checkpoint if the tail fails. */
+static inline int Qmatch_pair(int term, int head, int tail, int th)
+{
+    int v = Jderef_tail(term, th);
+    if (v != NIL && Jlistp(v)) {
+        if (Junify(Jcar(v), head, th) != YES)
+            return NO;
+        return Junify(Jcdr(v), tail, th);
+    }
+    return Junify(term, Jwlistcons(head, tail, th), th);
+}
+
 static inline int Qmatch_list(int term, CELL *area, int size, int th)
 {
     QFrame q;

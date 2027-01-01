@@ -3,3 +3,5 @@
 foo(X) :- write(X).
 
 bar(X) :- X = [1,2,3].
+
+baz(X,Y,Z) :- X = [Y|Z].
