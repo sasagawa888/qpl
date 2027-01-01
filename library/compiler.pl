@@ -428,6 +428,16 @@ gen_head_and(Xs) :-
     write(' && ').
 gen_head_and(_).
 
+% Keep shared fields on the SCBM trail, including partial head matches.
+gen_head_pair([H|T],N) :-
+    n_compiler_variable(H), n_compiler_variable(T),
+    not(n_compiler_anonymous(H)), not(n_compiler_anonymous(T)), !,
+    write('Qmatch_pair(arg'),write(N),write(','),
+    gen_a_argument(H),write(','),gen_a_argument(T),write(',th) == YES').
+gen_head_pair(Pair,N) :-
+    write('Junify_pair(arg'),write(N),write(','),
+    gen_a_argument(Pair),write(',th) == YES').
+
 gen_head1([],_).
 
 gen_head1([[]|Xs],N) :-
@@ -462,11 +472,7 @@ gen_head1([X|Xs],N) :-
 
 gen_head1([X|Xs],N) :-
     n_pair_list(X),
-    write('Junify_pair(arg'),
-    write(N),
-    write(','),
-    gen_a_argument(X),
-    write(',th) == YES'),
+    gen_head_pair(X,N),
     gen_head_and(Xs),
     N1 is N + 1,
     gen_head1(Xs,N1). 
@@ -887,7 +893,7 @@ gen_direct_checks([Pair|Rest],V) :-
     gen_a_argument(T),write(' = Jcdr(i), 1) : ('),nl,
     gen_a_argument(H),write(' = Jmakevariant(th), '),
     gen_a_argument(T),write(' = Jmakevariant(th),'),nl,
-    write('Junify_pair(arg1,'),gen_a_argument(Pair),write(',th) == YES))'),
+    gen_head_pair(Pair,1),write('))'),
     gen_head_and(Rest),gen_head1(Rest,2),write(')'),nl.
 gen_direct_checks(Checks,V) :-
     gen_var(V),
