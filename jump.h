@@ -1087,7 +1087,7 @@ static inline int Jfirst_key(int x, int th)
     return key;
 }
 
-/* The selected head's Sinc_choice advances to the existing exhaustion case. */
+/* The selected head's Sinc_choice advances past the indexed clauses. */
 static inline void Sonly_choice(int count, int th)
 {
     proof_obj[Sentity(pc[th],th)][CHOICE_SCBM][th] = count - 1;
@@ -1302,44 +1302,185 @@ static inline int Qto_term(CELL x)
     return Qtag(x) == Q_INT ? Jmakeint(x.entity) : x.entity;
 }
 
-/* The caller owns the trail checkpoint. Iterate over the list spine. */
+/* The same atom name can have different symbol cells (see eqlp). */
+static inline int Qsame_functor(int x, int y, int th)
+{
+    if (x == y)
+        return YES;
+    if (Jatomp(x) && Jatomp(y))
+        return strcmp(Jgetname(x), Jgetname(y)) == 0 ? YES : NO;
+    return Junify(x, y, th);
+}
+
+/* Bind a dereferenced, unbound local variable. */
+static inline int Qbind_local(CELL x, CELL value, QFrame *q)
+{
+    q->local_stack[q->sp++] = x.entity;
+    q->var_area[x.entity] = value;
+    return YES;
+}
+
+static inline int Qunify_int(CELL x, int32_t value, QFrame *q, int th)
+{
+    if (Qtag(x) == Q_INT)
+        return x.entity == value ? YES : NO;
+    x = Qderef(x, q);
+    if (Qtag(x) == Q_VAR)
+        return Qbind_local(x, (CELL){Q_INT, value}, q);
+    if (Qtag(x) == Q_ANON)
+        return YES;
+    if (Qtag(x) == Q_REF)
+        return Junify(x.entity, Jmakeint(value), th);
+    return Qtag(x) == Q_INT && x.entity == value ? YES : NO;
+}
+
+static inline int Qunify_atom(CELL x, int atom, QFrame *q, int th)
+{
+    if (Qtag(x) == Q_ATM && x.entity == atom)
+        return YES;
+    x = Qderef(x, q);
+    if (Qtag(x) == Q_VAR)
+        return Qbind_local(x, (CELL){Q_ATM, atom}, q);
+    if (Qtag(x) == Q_ANON)
+        return YES;
+    if (Qtag(x) == Q_REF)
+        return Junify(x.entity, atom, th);
+    if (Qtag(x) != Q_ATM)
+        return NO;
+    return x.entity == atom || strcmp(Jgetname(x.entity), Jgetname(atom)) == 0
+        ? YES : NO;
+}
+
+static inline int Qunify_fun(CELL x, CELL y, QFrame *q, int th);
+static inline int Qunify_pair(CELL x, CELL y, QFrame *q, int th);
+
+/* The caller owns the trail checkpoint. */
 static inline int Qunify_gen(CELL x, CELL y, QFrame *q, int th)
 {
+    x = Qderef(x, q);
+    y = Qderef(y, q);
+    if (Qtag(x) == Q_ANON || Qtag(y) == Q_ANON)
+        return YES;
+    if (Qtag(x) == Qtag(y) && x.entity == y.entity)
+        return YES;
+    if (Qtag(x) == Q_VAR || Qtag(y) == Q_VAR) {
+        if (Qtag(y) == Q_VAR) {
+            CELL tmp = x;
+            x = y;
+            y = tmp;
+        }
+        return Qbind_local(x, y, q);
+    }
+    /* Runtime leaves share the enclosing clause's SCBM trail. */
+    if (Qtag(x) == Q_REF || Qtag(y) == Q_REF) {
+        CELL other = Qtag(x) == Q_REF ? y : x;
+        if (Qtag(other) != Q_REF && Qtag(other) != Q_ATM && Qtag(other) != Q_INT)
+            return NO;
+        return Junify(Qto_term(x), Qto_term(y), th);
+    }
+    if (Qtag(x) != Qtag(y))
+        return NO;
+    if (Qtag(x) == Q_ATM)
+        return strcmp(Jgetname(x.entity), Jgetname(y.entity)) == 0 ? YES : NO;
+    if (Qtag(x) == Q_IDX)
+        return Qunify_fun(x, y, q, th);
+    if (Qtag(x) == Q_LIS)
+        return Qunify_pair(x, y, q, th);
+    return NO;
+}
+
+/* Keep the same binding direction as Qunify_gen for two fresh variables. */
+static inline int Qunify_var(CELL x, CELL y, QFrame *q, int th)
+{
+    y = Qderef(y, q);
+    if (Qtag(y) == Q_ANON)
+        return YES;
+    if (Qtag(y) != Q_VAR)
+        return Qunify_gen(x, y, q, th);
+    x = Qderef(x, q);
+    if (Qtag(x) == Q_ANON || (Qtag(x) == Q_VAR && x.entity == y.entity))
+        return YES;
+    return Qbind_local(y, x, q);
+}
+
+static inline int Qunify_slot(CELL x, CELL y, QFrame *q, int th)
+{
+    if (Qtag(y) == Q_INT)
+        return Qunify_int(x, y.entity, q, th);
+    if (Qtag(y) == Q_ATM)
+        return Qunify_atom(x, y.entity, q, th);
+    if (Qtag(y) == Q_VAR)
+        return Qunify_var(x, y, q, th);
+    return Qunify_gen(x, y, q, th);
+}
+
+/* The right operand is a pair. Iterate even through bound open tails. */
+static inline int Qunify_pair(CELL x, CELL y, QFrame *q, int th)
+{
+    if (Qtag(y) != Q_LIS)
+        return NO;
     for (;;) {
         x = Qderef(x, q);
-        y = Qderef(y, q);
-        if (Qtag(x) == Q_ANON || Qtag(y) == Q_ANON)
-            return YES;
-        if (Qtag(x) == Qtag(y) && x.entity == y.entity)
-            return YES;
-        if (Qtag(x) == Q_VAR || Qtag(y) == Q_VAR) {
-            if (Qtag(y) == Q_VAR) {
-                CELL tmp = x;
-                x = y;
-                y = tmp;
-            }
-            q->local_stack[q->sp++] = x.entity;
-            q->var_area[x.entity] = y;
-            return YES;
-        }
-        if (Qtag(x) != Qtag(y))
-            return NO;
-        if (Qtag(x) == Q_ATM)
-            return strcmp(Jgetname(x.entity), Jgetname(y.entity)) == 0 ? YES : NO;
+        if (Qtag(x) == Q_VAR)
+            return Qbind_local(x, y, q);
         if (Qtag(x) != Q_LIS)
-            return NO;
+            return Qtag(x) == Q_ANON ? YES : NO;
+        if (x.entity == y.entity)
+            return YES;
+
         const CELL *a = q->work_area + x.entity;
         const CELL *b = q->work_area + y.entity;
-        if (Qunify_gen(a[0], b[0], q, th) != YES)
+        if (Qunify_slot(a[0], b[0], q, th) != YES)
             return NO;
         x = a[1];
-        y = b[1];
+        y = Qderef(b[1], q);
+        if (Qtag(y) != Q_LIS)
+            return Qunify_slot(x, y, q, th);
     }
 }
 
-static inline int Qunify_var(CELL x, CELL y, QFrame *q, int th)
+/* Both offsets are relative to this frame, never to separate pattern arrays. */
+static inline int Qunify_fun(CELL x, CELL y, QFrame *q, int th)
 {
-    return Qunify_gen(x, y, q, th);
+    if (Qtag(y) != Q_IDX)
+        return NO;
+    x = Qderef(x, q);
+    if (Qtag(x) == Q_ANON)
+        return YES;
+    if (Qtag(x) == Q_VAR)
+        return Qbind_local(x, y, q);
+    if (Qtag(x) != Q_IDX)
+        return NO;
+    if (x.entity == y.entity)
+        return YES;
+
+    const CELL *a = q->work_area + x.entity;
+    const CELL *b = q->work_area + y.entity;
+    int n = Qarity(a[0]);
+    if (Qtag(a[0]) != Q_FUN || Qtag(b[0]) != Q_FUN ||
+        n != (int)Qarity(b[0]) || Qsame_functor(a[0].entity, b[0].entity, th) != YES)
+        return NO;
+    for (int i = 1; i <= n; ++i)
+        if (Qunify_slot(a[i], b[i], q, th) != YES)
+            return NO;
+    return YES;
+}
+
+static inline int Qunify_nil(CELL x, QFrame *q, int th)
+{
+    if (Qtag(x) == Q_LIS)
+        return NO;
+    if (Qtag(x) == Q_VAR) {
+        x = Qderef(x, q);
+        if (Qtag(x) == Q_VAR) {
+            q->local_stack[q->sp++] = x.entity;
+            q->var_area[x.entity] = (CELL){Q_ATM, NIL};
+            return YES;
+        }
+    }
+    if (Qtag(x) == Q_ANON)
+        return YES;
+    return Qtag(x) == Q_ATM && x.entity == NIL ? YES : NO;
 }
 
 static inline int Qscalar(int v, CELL *x)
@@ -1409,9 +1550,31 @@ static inline int Qexport_value(CELL value, const CELL *area, int size, int th)
     return result;
 }
 
-/* A FUN is followed by arity argument slots. IDX offsets are relative to
-   the pattern base. Q_REF leaves are SCBM terms, including shared variables.
-   Only materialize a subtree when it escapes through a runtime binding. */
+/* Q_IDX and Q_LIS offsets share the pattern base. Q_REF leaves remain
+   SCBM terms. Only materialize a subtree when a runtime binding needs it. */
+static inline int Qbuild_compound(const CELL *area, int pos, int th);
+
+static inline int Qbuild_pattern_value(const CELL *area, CELL x, int th)
+{
+    int first = NIL, last = NIL;
+    while (Qtag(x) == Q_LIS) {
+        const CELL *pair = area + x.entity;
+        int head = Qbuild_pattern_value(area, pair[0], th);
+        int node = Jwlistcons(head, NIL, th);
+        if (last == NIL)
+            first = node;
+        else
+            Jset_cdr(last, node);
+        last = node;
+        x = pair[1];
+    }
+    int value = Qtag(x) == Q_IDX ? Qbuild_compound(area, x.entity, th) : Qto_term(x);
+    if (last == NIL)
+        return value;
+    Jset_cdr(last, value);
+    return first;
+}
+
 static inline int Qbuild_compound(const CELL *area, int pos, int th)
 {
     CELL fun = area[pos];
@@ -1419,7 +1582,10 @@ static inline int Qbuild_compound(const CELL *area, int pos, int th)
     for (int i = Qarity(fun); i > 0; --i) {
         CELL arg = area[pos + i];
         int value = Qtag(arg) == Q_IDX
-            ? Qbuild_compound(area, arg.entity, th) : Qto_term(arg);
+            ? Qbuild_compound(area, arg.entity, th)
+            : Qtag(arg) == Q_LIS
+                ? Qbuild_pattern_value(area, arg, th)
+                : Qto_term(arg);
         args = Jwcons(value, args, th);
     }
     return Jwcons(fun.entity, args, th);
@@ -1445,6 +1611,35 @@ static inline int Qfollow_binding(int x, int th)
     }
 }
 
+/* Match prefix_keys in compiler.pl. -1 keeps sequential dispatch, 0 skips
+   all compound heads. A key hit still requires full head unification. */
+static inline int Qfirst_shape(int term, int th)
+{
+    if (!Jheap || !Jcell_size || !Jvariant)
+        return -1;
+    int v = Qfollow_binding(term, th);
+    if (v == NIL || Jlistp(v))
+        return 0;
+    if (!Jstructurep(v)) {
+        if (v > Jcell_size && v < Jvariant_max)
+            return -1;
+        if (Jincell(v) && Jheap[v].tag == SINGLE && !Jatomp(v))
+            return -1;
+        return 0;
+    }
+    int hash = Jfirst_key(v, th);
+    if (hash < 0)
+        return -1;
+    int arity = 0;
+    for (int args = Jcdr(v); args != NIL; args = Jcdr(args)) {
+        if (!Jstructurep(args) || ++arity >= 256)
+            return -1;
+    }
+    return hash * 256 + arity;
+}
+
+static inline int Qmatch_pattern_value(int term, const CELL *area, CELL x, int th);
+
 /* Match in argument order. The enclosing clause owns the SCBM trail. */
 static inline int Qmatch_compound(int term, const CELL *area, int pos, int th)
 {
@@ -1462,7 +1657,7 @@ static inline int Qmatch_compound(int term, const CELL *area, int pos, int th)
         return Junify(v, Qbuild_compound(area, pos, th), th);
     }
     CELL fun = area[pos];
-    if (Jlistp(v) || Junify(Jcar(v), fun.entity, th) != YES)
+    if (Jlistp(v) || Qsame_functor(Jcar(v), fun.entity, th) != YES)
         return NO;
     int args = Jcdr(v);
     for (int i = 1; i <= (int)Qarity(fun); ++i) {
@@ -1471,7 +1666,9 @@ static inline int Qmatch_compound(int term, const CELL *area, int pos, int th)
         CELL arg = area[pos + i];
         int ok = Qtag(arg) == Q_IDX
             ? Qmatch_compound(Jcar(args), area, arg.entity, th)
-            : Junify(Jcar(args), Qto_term(arg), th);
+            : Qtag(arg) == Q_LIS
+                ? Qmatch_pattern_value(Jcar(args), area, arg, th)
+                : Junify(Jcar(args), Qto_term(arg), th);
         if (ok != YES)
             return NO;
         args = Jcdr(args);
@@ -1493,6 +1690,91 @@ static inline int Qmatch_pair(int term, int head, int tail, int th)
     return Junify(term, Jwlistcons(head, tail, th), th);
 }
 
+/* Iterate over the spine and recurse only into nested elements. */
+static inline int Qmatch_pattern_value(int term, const CELL *area, CELL x, int th)
+{
+    while (Qtag(x) == Q_LIS) {
+        int v = Qfollow_binding(term, th);
+        if (v == NIL)
+            return NO;
+        if (!Jlistp(v)) {
+            if (Jincell(v) && Jheap[v].tag == SINGLE && Jheap[v].aux == ANONY)
+                return YES;
+            if (Jcell_size && !Jvariablep(v))
+                return NO;
+            return Junify(v, Qbuild_pattern_value(area, x, th), th);
+        }
+        const CELL *pair = area + x.entity;
+        if (Qmatch_pattern_value(Jcar(v), area, pair[0], th) != YES)
+            return NO;
+        term = Jcdr(v);
+        x = pair[1];
+    }
+    if (Qtag(x) == Q_IDX)
+        return Qmatch_compound(term, area, x.entity, th);
+    if (Qtag(x) == Q_INT) {
+        CELL input = term < 0 || term >= INT_FLAG
+            ? (CELL){Q_INT, Jget_int(term)} : (CELL){Q_REF, term};
+        return Qunify_int(input, x.entity, NULL, th);
+    }
+    if (Qtag(x) == Q_ATM) {
+        CELL input = {Jatomp(term) ? Q_ATM : Q_REF, term};
+        return Qunify_atom(input, x.entity, NULL, th);
+    }
+    return Junify(term, x.entity, th);
+}
+
+/* Exactly one array is present. The first count cells describe the list
+   elements. Nested pairs and FUN blocks follow in the same array.
+   The enclosing clause owns the SCBM trail, even on a later mismatch. */
+static inline int Qmatch_literal_list(int term, const int32_t *ints,
+                                      const CELL *cells, int count, int end, int th)
+{
+    int tail = term;
+    for (int i = 0; i < count; ++i) {
+        tail = Qfollow_binding(tail, th);
+        if (tail == NIL)
+            return NO;
+        if (!Jlistp(tail)) {
+            if (Jincell(tail) && Jheap[tail].tag == SINGLE && Jheap[tail].aux == ANONY)
+                return YES;
+            if (Jcell_size && !Jvariablep(tail))
+                return NO;
+            int suffix = end;
+            for (int j = count - 1; j >= i; --j) {
+                int value;
+                if (ints)
+                    value = Jmakeint(ints[j]);
+                else
+                    value = Qbuild_pattern_value(cells, cells[j], th);
+                suffix = Jwlistcons(value, suffix, th);
+            }
+            return Junify(tail, suffix, th);
+        }
+        int head = Jcar(tail);
+        CELL value = ints ? (CELL){Q_INT, ints[i]} : cells[i];
+        if (Qmatch_pattern_value(head, cells, value, th) != YES)
+            return NO;
+        tail = Jcdr(tail);
+    }
+    return end == NIL ? Junify_nil(tail, th) : Junify(tail, end, th);
+}
+
+static inline int Qmatch_int_list(int term, const int32_t *values, int count, int th)
+{
+    return Qmatch_literal_list(term, values, NULL, count, NIL, th);
+}
+
+static inline int Qmatch_scalar_list(int term, const CELL *values, int count, int th)
+{
+    return Qmatch_literal_list(term, NULL, values, count, NIL, th);
+}
+
+static inline int Qmatch_open_list(int term, const CELL *values, int count, int end, int th)
+{
+    return Qmatch_literal_list(term, NULL, values, count, end, th);
+}
+
 static inline int Qmatch_list(int term, CELL *area, int size, int th)
 {
     QFrame q;
@@ -1501,10 +1783,15 @@ static inline int Qmatch_list(int term, CELL *area, int size, int th)
     q.wp = size;
     int external[Q_CAPACITY];
     CELL input;
-    if (!Qimport_arg(term, &input, &q, 2 * size - 1, external, th))
+    if (!Qimport_arg(term, &input, &q, 2 * size - 1, external, th)) {
+        if (size == 1)
+            return Junify_nil(term, th);
         return Junify(term, Qexport_value(area[0], area, size, th), th);
+    }
 
-    int result = Qunify_gen(input, area[0], &q, th);
+    /* A one-cell list literal consists solely of its NIL terminator. */
+    int result = size == 1 ? Qunify_nil(input, &q, th)
+                           : Qunify_pair(input, area[0], &q, th);
     for (int i = 0; result == YES && i < q.ac; ++i) {
         CELL value = Qderef(q.var_area[i], &q);
         result = Junify(external[i], Qexport_value(value, area, size, th), th);

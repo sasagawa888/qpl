@@ -12,6 +12,7 @@ compile_file('$tmp/sample.pl',o).
 halt.
 PL
 grep -Fq 'Smake_nondet(&&d_3,' "$tmp/sample.c"
+grep -Fq 'Qfirst_shape(Jcar(arglist),th)' "$tmp/sample.c"
 grep -Fq "Qmatch_compound(arg1," "$tmp/sample.c"
 grep -F "Qmatch_compound(arg3," "$tmp/sample.c" | grep -Fq "{Q_IDX,"
 cat > "$tmp/queries" <<'PL'

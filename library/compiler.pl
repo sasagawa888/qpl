@@ -438,6 +438,19 @@ gen_head_pair(Pair,N) :-
     write('Junify_pair(arg'),write(N),write(','),
     gen_a_argument(Pair),write(',th) == YES').
 
+% Keep the existing [H|T] shortcut ahead of these general list patterns.
+gen_head_list(L,N) :-
+    quick_int_list(L), !, length(L,Count),
+    write('Qmatch_int_list(arg'),write(N),write(',(const int32_t[]){'),
+    gen_quick_ints(L),
+    write('},'),write(Count),write(',th) == YES').
+gen_head_list([H|T],N) :-
+    quick_list_element(H), quick_list_rest(T,Rest,Tail),
+    length([H|Rest],Count),
+    write('Qmatch_literal_list(arg'),write(N),write(',NULL,(const CELL[]){'),
+    gen_quick_args([H|Rest],0,Count,_),
+    write('},'),write(Count),write(','),gen_a_argument(Tail),write(',th) == YES').
+
 gen_head1([],_).
 
 gen_head1([[]|Xs],N) :-
@@ -476,6 +489,12 @@ gen_head1([X|Xs],N) :-
     gen_head_and(Xs),
     N1 is N + 1,
     gen_head1(Xs,N1). 
+
+gen_head1([L|Xs],N) :-
+    L = [_|_], gen_head_list(L,N), !,
+    gen_head_and(Xs),
+    N1 is N + 1,
+    gen_head1(Xs,N1).
 
 
 gen_head1([X|Xs],N) :-
@@ -689,20 +708,35 @@ gen_SCBM_function3 :-
     fail.
 gen_SCBM_function3.
 
-% Index only large static predicates with a unique key for every head.
-% A duplicate name or hash collision keeps the original clause order.
+% Prefer the name-only index when it covers the whole predicate.
 first_index(P,A,C,Keys,Count) :-
     A > 0, C = [_,_,_,_,_,_,_,_|_], not(n_dynamic_predicate(P)),
-    first_keys(C,[],Keys), length(Keys,Count), !.
+    static_first_index(C,Keys,Count), !.
 first_index(_,_,_,[],0).
+
+static_first_index(C,Keys,Count) :-
+    first_keys(C,[],Keys), !, length(Keys,Count).
+static_first_index(C,prefix(Keys),Count) :-
+    prefix_keys(C,[],Keys), length(Keys,Count), Count >= 8.
 
 first_keys([],_,[]).
 first_keys([C|Cs],Seen,[K|Ks]) :-
-    index_head(C,H), H =.. [_,X|_],
-    compound(X), not(list(X)), functor(X,F,N), N > 0,
-    atom_codes(F,Codes), first_key(Codes,0,K),
+    head_key(C,K,_),
     not(member(K,Seen)),
     first_keys(Cs,[K|Seen],Ks).
+
+% Stop before the first variable, unsupported head or duplicate key.
+% Later clauses can still match and must remain in source order.
+prefix_keys([C|Cs],Seen,[K|Ks]) :-
+    head_key(C,Hash,N), N < 256, K is Hash*256+N,
+    not(member(K,Seen)), !,
+    prefix_keys(Cs,[K|Seen],Ks).
+prefix_keys(_,_,[]).
+
+head_key(C,K,N) :-
+    index_head(C,H), H =.. [_,X|_],
+    compound(X), not(list(X)), functor(X,F,N), N > 0,
+    atom_codes(F,Codes), first_key(Codes,0,K).
 
 index_head((H :- _),H) :- !.
 index_head(H,H).
@@ -714,15 +748,25 @@ first_key([C|Cs],H,K) :-
     first_key(Cs,H1,K).
 
 gen_first_index([],_,_,_).
+gen_first_index(prefix(Keys),P,A,Count) :-
+    write('i = Qfirst_shape(Jcar(arglist),th);'),nl,
+    gen_first_switch(Keys,P,A,Count),
+    % No candidate: advance past the prefix without entering a head.
+    write('default: Sinc_choice(th); goto '),
+    write(P),write('_'),write(A),write('_'),write(Count),write(';'),nl,
+    write('}}'),nl.
 gen_first_index([K|Ks],P,A,Count) :-
     write('i = Jfirst_key(Jcar(arglist),th);'),nl,
+    gen_first_switch([K|Ks],P,A,Count),
+    write('default: goto allfail;'),nl,
+    write('}}'),nl.
+
+gen_first_switch([K|Ks],P,A,Count) :-
     write('if (i >= 0) {'),nl,
     write('Sonly_choice('),write(Count),write(',th);'),nl,
     write('switch(i){'),nl,
     write('case '),write(K),write(': break;'),nl,
-    gen_first_cases(Ks,P,A,1),
-    write('default: goto allfail;'),nl,
-    write('}}'),nl.
+    gen_first_cases(Ks,P,A,1).
 
 gen_first_cases([],_,_,_).
 gen_first_cases([K|Ks],P,A,N) :-
@@ -730,9 +774,12 @@ gen_first_cases([K|Ks],P,A,N) :-
     write(P),write('_'),write(A),write('_'),write(N),write(';'),nl,
     N1 is N+1, gen_first_cases(Ks,P,A,N1).
 
-gen_index_failure(0) :- !.
-gen_index_failure(Count) :-
-    write('if (Sget_choice(th) == '),write(Count),write(') goto allfail;'),nl.
+% The selected head already advanced the choice to the first unindexed
+% clause (or the exhaustion label). Sequential calls just fall through.
+gen_index_failure(Count,Next,_,_) :- Next >= Count, !.
+gen_index_failure(Count,_,P,A) :-
+    write('if (Sget_choice(th) == '),write(Count),write(') goto '),
+    write(P),write('_'),write(A),write('_'),write(Count),write(';'),nl.
 
 gen_SCBM_function31(P,A,[],N,_,_) :-
     n_atom_convert(P,P1),
@@ -750,7 +797,7 @@ gen_SCBM_function31(P,A,[C|Cs],N,Keys,Count) :-
     gen_a_nondet_clause(X,A,N,P,V),
     % Only a failed head falls through to the next label.
     write('Srelease_head(th);'),nl,
-    gen_index_failure(Count),
+    gen_index_failure(Count,N1,P1,A),
     gen_SCBM_function31(P,A,Cs,N1,[],Count).
 
 % Consume a deterministic prefix without changing the caller's saved goal.
@@ -2731,6 +2778,11 @@ gen_quick_args([A|As],P,Next,End) :-
     gen_quick_slot(A,Next,After),
     P1 is P+1, gen_quick_args(As,P1,After,End).
 
+% Reserve both CAR and CDR before appending any nested pattern blocks.
+gen_quick_slot([H|T],Next,After) :-
+    !, write('{Q_LIS,'),write(Next),write('},'),
+    First is Next+2,
+    gen_quick_args([H,T],Next,First,After).
 gen_quick_slot(A,Next,After) :-
     quick_compound(A), !,
     write('{Q_IDX,'),write(Next),write('},'),
@@ -2738,6 +2790,9 @@ gen_quick_slot(A,Next,After) :-
 gen_quick_slot(A,Next,Next) :-
     integer(A), not(n_longnum(A)), not(n_bignum(A)), !,
     write('{Q_INT,'),write(A),write('},').
+gen_quick_slot(A,Next,Next) :-
+    atom(A), A \== pi, not(n_compiler_variable(A)), !,
+    write('{Q_ATM,'),gen_a_argument(A),write('},').
 gen_quick_slot(A,Next,Next) :-
     write('{Q_REF,'),gen_a_argument(A),write('},').
 
@@ -2756,17 +2811,31 @@ gen_det_goal(X = [H|T]) :-
     write('Qmatch_pair('),gen_a_argument(X),write(','),
     gen_a_argument(H),write(','),gen_a_argument(T),write(',th)==YES)').
 
-% A standalone equality can keep its literal in a clause-local CELL array.
+gen_det_goal(X = []) :-
+    n_compiler_variable(X), !,
+    gen_inline_test,
+    write('Junify_nil('),gen_a_argument(X),write(',th)==YES)').
+
+% Ground integer patterns need only an array of immediate values.
 gen_det_goal(X = L) :-
     n_compiler_variable(X),
     quick_int_list(L), !,
-    length(L,N), Size is 2*N+1, Capacity is 2*Size-1,
-    write('CELL work_area['),write(Capacity),write('] = {'),nl,
-    gen_quick_list(L,1),
+    length(L,N),
+    write('static const int32_t values[] = {'),
+    gen_quick_ints(L),
     write('};'),nl,
     gen_inline_test,
-    write('Qmatch_list('),gen_a_argument(X),
-    write(',work_area,'),write(Size),write(',th)==YES)').
+    write('Qmatch_int_list('),gen_a_argument(X),
+    write(',values,'),write(N),write(',th)==YES)').
+gen_det_goal(X = [H|T]) :-
+    n_compiler_variable(X),
+    quick_list_element(H), quick_list_rest(T,Rest,Tail), !,
+    length([H|Rest],N),
+    write('const CELL values[] = {'),
+    gen_quick_args([H|Rest],0,N,_),
+    write('};'),nl,
+    gen_inline_test,
+    gen_list_match(X,N,Tail).
 gen_det_goal(X) :-
     gen_a_det_body(X).
 
@@ -2775,12 +2844,30 @@ quick_int_list([X|Xs]) :-
     integer(X), not(n_longnum(X)), not(n_bignum(X)),
     quick_int_list(Xs).
 
-gen_quick_list([],_) :-
-    write('{Q_ATM,NIL}'),nl.
-gen_quick_list([X|Xs],P) :-
-    write('{Q_LIS,'),write(P),write('}, {Q_INT,'),write(X),write('},'),nl,
-    Next is P+2,
-    gen_quick_list(Xs,Next).
+gen_quick_ints([X]) :- !, write(X).
+gen_quick_ints([X|Xs]) :-
+    write(X),write(','),gen_quick_ints(Xs).
+
+% Separate the fixed prefix from a possible SCBM tail variable.
+quick_list_rest([],[],[]) :- !.
+quick_list_rest([X|Xs],[X|Ys],Tail) :- !,
+    quick_list_element(X), quick_list_rest(Xs,Ys,Tail).
+quick_list_rest(Tail,[],Tail) :- n_compiler_variable(Tail).
+
+gen_list_match(X,N,[]) :- !,
+    write('Qmatch_scalar_list('),gen_a_argument(X),
+    write(',values,'),write(N),write(',th)==YES)').
+gen_list_match(X,N,Tail) :-
+    write('Qmatch_open_list('),gen_a_argument(X),
+    write(',values,'),write(N),write(','),gen_a_argument(Tail),write(',th)==YES)').
+
+quick_list_element(X) :-
+    integer(X), !, not(n_longnum(X)), not(n_bignum(X)).
+quick_list_element(X) :-
+    atom(X), !, X \== pi.
+quick_list_element([_|_]) :- !.
+quick_list_element(X) :-
+    quick_compound(X).
 
 gen_a_det_body(!).
 
