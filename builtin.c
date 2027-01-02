@@ -2500,7 +2500,6 @@ int b_call(int arglist, int rest, int th)
 {
     int n, ind, arg1;
 
-    deref(arglist, th);
     n = length(arglist);
     ind = makeind("call", n, th);
     if (n == 1) {
@@ -4095,29 +4094,28 @@ int b_string(int arglist, int rest, int th)
 //-----structure------
 int b_functor(int arglist, int rest, int th)
 {
-    int n, ind, arg1, arg2, arg3, res, i;
+    int n, arg1, arg2, arg3, res, i;
 
     n = length(arglist);
-    ind = makeind("functor", n, th);
     if (n == 3) {
 	arg1 = car(arglist);
 	arg2 = cadr(arglist);
 	arg3 = caddr(arglist);
 
 	if (wide_variable_p(arg1) && wide_variable_p(arg2))
-	    exception(INSTANTIATION_ERR, ind, list2(arg1, arg2), th);
+	    exception(INSTANTIATION_ERR, makeind("functor", n, th), list2(arg1, arg2), th);
 	if (wide_variable_p(arg1) && wide_variable_p(arg3))
-	    exception(INSTANTIATION_ERR, ind, list2(arg1, arg3), th);
+	    exception(INSTANTIATION_ERR, makeind("functor", n, th), list2(arg1, arg3), th);
 	if (wide_variable_p(arg1) && !atomicp(arg2)) {
-	    exception(NOT_ATOMIC, ind, arg2, th);
+	    exception(NOT_ATOMIC, makeind("functor", n, th), arg2, th);
 	}
 	if (wide_variable_p(arg1) && !integerp(arg3))
-	    exception(NOT_INT, ind, arg3, th);
+	    exception(NOT_INT, makeind("functor", n, th), arg3, th);
 	if (wide_variable_p(arg1) && integerp(arg3) && GET_INT(arg3) < 0)
-	    exception(LESS_THAN_ZERO, ind, arg3, th);
+	    exception(LESS_THAN_ZERO, makeind("functor", n, th), arg3, th);
 	if (wide_variable_p(arg1) && atomicp(arg2) &&
 	    !atomp(arg2) && integerp(arg3) && GET_INT(arg3) > 0)
-	    exception(NOT_ATOM, ind, arg2, th);
+	    exception(NOT_ATOM, makeind("functor", n, th), arg2, th);
 
 
 	if (listp(arg1) && atomp(arg2) && integerp(arg3)) {
@@ -4153,15 +4151,16 @@ int b_functor(int arglist, int rest, int th)
 		else
 		    return (NO);
 	    } else {
-		res = NIL;
-		while (i > 0) {
-		    res = cons(makevariant(th), res);
-		    i--;
+		/* Append fresh variables in allocation order, including for ./2. */
+		res = cons(arg2, NIL);
+		int tail = res;
+		while (i-- > 0) {
+		    int next = cons(makevariant(th), NIL);
+		    SET_CDR(tail, next);
+		    tail = next;
 		}
-		res = reverse(res);
 		if (GET_AUX(arg2) == SIMP)
 		    SET_AUX(arg2, PRED);
-		res = cons(arg2, res);
 		if (arg2 == DOTOBJ && GET_INT(arg3) == 2)
 		    res = operate(res, th);
 		if (unify(arg1, res, th) == YES)
@@ -4178,44 +4177,51 @@ int b_functor(int arglist, int rest, int th)
 	} else
 	    return (NO);
     }
-    exception(ARITY_ERR, ind, arglist, th);
+    exception(ARITY_ERR, makeind("functor", n, th), arglist, th);
     return (NO);
 }
 
 int b_arg(int arglist, int rest, int th)
 {
-    int n, ind, arg1, arg2, arg3, elt, i;
+    int n, arg1, arg2, arg3, elt, i;
 
     n = length(arglist);
-    ind = makeind("arg", n, th);
     if (n == 3) {
 	arg1 = car(arglist);
 	arg2 = cadr(arglist);
 	arg3 = caddr(arglist);
 
 	if (wide_variable_p(arg1))
-	    exception(INSTANTIATION_ERR, ind, arg1, th);
+	    exception(INSTANTIATION_ERR, makeind("arg", n, th), arg1, th);
 	if (wide_variable_p(arg2))
-	    exception(INSTANTIATION_ERR, ind, arg2, th);
+	    exception(INSTANTIATION_ERR, makeind("arg", n, th), arg2, th);
 	if (!integerp(arg1))
-	    exception(NOT_INT, ind, arg1, th);
+	    exception(NOT_INT, makeind("arg", n, th), arg1, th);
 	if (!compoundp(arg2))
-	    exception(NOT_COMPOUND, ind, arg2, th);
+	    exception(NOT_COMPOUND, makeind("arg", n, th), arg2, th);
 	if (integerp(eval(arg1, th)) && GET_INT(eval(arg1, th)) < 0)
-	    exception(LESS_THAN_ZERO, ind, arg1, th);
+	    exception(LESS_THAN_ZERO, makeind("arg", n, th), arg1, th);
 
 	if (integerp(arg1) && structurep(arg2)) {
 	    i = GET_INT(arg1);
-	    if (i < 1 || i >= length(arg2))
+	    /* Lists can have an open or improper tail. Keep their length check. */
+	    if (i < 1 || (listp(arg2) && i >= length(arg2)))
 		return (NO);
-	    elt = nth(cdr(arg2), i);
+	    int args = cdr(arg2);
+	    while (i > 1 && args != NIL && structurep(args)) {
+		args = cdr(args);
+		--i;
+	    }
+	    if (args == NIL || !structurep(args))
+		return NO;
+	    elt = car(args);
 	    if (unify(arg3, elt, th) == YES)
 		return (prove_all(rest, sp[th], th));
 	    else
 		return (NO);
 	}
     }
-    exception(ARITY_ERR, ind, arglist, th);
+    exception(ARITY_ERR, makeind("arg", n, th), arglist, th);
     return (NO);
 }
 

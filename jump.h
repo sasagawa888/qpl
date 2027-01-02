@@ -1479,6 +1479,68 @@ static inline int Qfollow_binding(int x, int th)
     }
 }
 
+/* atomic/1 follows bindings but never needs the contents of a compound. */
+static inline int Qatomic(int pred, int args, int th)
+{
+    if (!Jheap || !Jvariant)
+        return Jcallsubr(pred, Jderef(args, th), NIL, th);
+    int x = Qfollow_binding(Jcar(args), th);
+    Jinc_proof(th);
+    if (x < 0 || x >= INT_FLAG || Jatomp(x))
+        return YES;
+    if (!Jincell(x))
+        return NO;
+    int tag = Jheap[x].tag;
+    return tag == LONGN || tag == BIGX || tag == FLTN ? YES : NO;
+}
+
+/* The compiler matched a binary expression. Use the runtime arithmetic
+   functions for integer promotion; leave nested expressions and errors to is/2. */
+static inline int Qis_binary(int pred, int args, int th, int (*op)(int,int,int))
+{
+    int expr = Jcadr(args);
+    int x = Qfollow_binding(Jcadr(expr), th);
+    int y = Qfollow_binding(Jcaddr(expr), th);
+    if ((x >= 0 && x < INT_FLAG) || (y >= 0 && y < INT_FLAG))
+        return Jcallsubr(pred, Jderef(args, th), NIL, th);
+    Jinc_proof(th);
+    int result = op(x, y, th);
+    return Junify(Jderef(Jcar(args), th), result, th);
+}
+
+/* Inspect only the outer compound. The generic call handles lists, term
+   construction, invalid modes and their usual exceptions. */
+static inline int Qread_functor(int pred, int args, int th)
+{
+    int term = Qfollow_binding(Jcar(args), th);
+    if (!Jstructurep(term) || Jlistp(term) || !Jatomp(Jcar(term)))
+        return Jcallsubr(pred, Jderef(args, th), NIL, th);
+    int name = Jderef(Jcadr(args), th);
+    int arity = Jderef(Jcaddr(args), th);
+    Jinc_proof(th);
+    if (Junify(Jcar(term), name, th) != YES)
+        return NO;
+    return Junify(Jmakeint(Jlength(Jcdr(term))), arity, th);
+}
+
+static inline int Qread_arg(int pred, int args, int th)
+{
+    int index = Qfollow_binding(Jcar(args), th);
+    int term = Qfollow_binding(Jcadr(args), th);
+    if (index < INT_FLAG || !Jstructurep(term) || Jlistp(term))
+        return Jcallsubr(pred, Jderef(args, th), NIL, th);
+    Jinc_proof(th);
+    int i = Jget_int(index);
+    for (int p = Jcdr(term); p != NIL && Jstructurep(p); p = Jcdr(p)) {
+        if (i == 1) {
+            int out = Jderef(Jcaddr(args), th);
+            return Junify(out, Jderef(Jcar(p), th), th);
+        }
+        if (--i <= 0) break;
+    }
+    return NO;
+}
+
 /* Match prefix_keys in compiler.pl. -1 keeps sequential dispatch, 0 skips
    all compound heads. A key hit still requires full head unification. */
 static inline int Qfirst_shape(int term, int th)

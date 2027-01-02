@@ -1376,8 +1376,9 @@ gen_call_dispatch :-
 gen_meta_call :-
     write('scbm_meta_call:'),nl,
     write('if(Sget_choice(th) == 0) Sset_state(th); else Srelease(th);'),nl,
-    write('callpred = Jderef(arglist,th);'),nl,
-    write('if(Jget_pred(callpred)==AND || Jget_pred(callpred)==OR){'),nl,
+    % Save the original children. Each child follows its own bindings when run.
+    write('callpred = Qfollow_binding(arglist,th);'),nl,
+    write('if(Jstructurep(callpred) && (Jcar(callpred)==AND || Jcar(callpred)==OR)){'),nl,
     write('int both = Jget_pred(callpred)==AND;'),nl,
     write('if(Sget_choice(th) >= (both ? 1 : 2)) goto allfail;'),nl,
     write('front = Sfront(pc[th],th); back = Sback(pc[th],th);'),nl,
@@ -1394,6 +1395,9 @@ gen_meta_call :-
     write('Sconc(front,pc[th],th); goto loop;}'),nl,
     write('if(callpred==CUT){Scut(pc[th],th); goto success;}'),nl,
     write('callprop = Jget_prop(callpred);'),nl,
+    % Compiled nondet heads already follow bindings during indexing and
+    % unification. Other callees expect fully dereferenced arguments.
+    write('if(callprop != NONDET) callpred = Jderef(callpred,th);'),nl,
     write('switch(callprop){'),nl,
     write('case(NONDET):'),nl,
     write('call_flag[th] = 1;'),nl,
@@ -1535,6 +1539,24 @@ gen_goto_raw([X|Xs]) :-
     write(X),write('_'),
     gen_goto_raw(Xs).
 
+binary_is_op(_ is _ + _, 'Jplus').
+binary_is_op(_ is _ - _, 'Jminus').
+binary_is_op(_ is _ * _, 'Jmult').
+
+gen_nondet_builtin_call(X) :-
+    binary_is_op(X,Op),!,
+    write('if (Qis_binary(subr_number,arglist,th,'),write(Op),
+    write(') == YES) goto success;'),nl,
+    write('goto failse;'),nl.
+gen_nondet_builtin_call(atomic(_)) :- !,
+    write('if (Qatomic(subr_number,arglist,th) == YES) goto success;'),nl,
+    write('goto failse;'),nl.
+gen_nondet_builtin_call(functor(_,_,_)) :- !,
+    write('if (Qread_functor(subr_number,arglist,th) == YES) goto success;'),nl,
+    write('goto failse;'),nl.
+gen_nondet_builtin_call(arg(_,_,_)) :- !,
+    write('if (Qread_arg(subr_number,arglist,th) == YES) goto success;'),nl,
+    write('goto failse;'),nl.
 % Signed tagged integers retain their order: negatives are unchanged,
 % nonnegatives have INT_FLAG added. Other terms need arithmetic evaluation.
 gen_nondet_builtin_call(X) :-
