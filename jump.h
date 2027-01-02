@@ -1657,6 +1657,35 @@ static inline int Qmatch_open_list(int term, const CELL *values, int count, int 
 
 /* Goals and runtime variable identities belong to one SCBM invocation. */
 enum { Q_FALLBACK = -1, Q_JOIN, Q_REVERSE, Q_LINEAR };
+
+/* Collect a closed scalar prefix before changing any runtime state.
+   Build the result backwards so the suffix retains its original sharing. */
+static inline int Qtail_join(int xs, int suffix, int out, int th)
+{
+    CELL prefix[Q_WORDS];
+    int n = 0;
+    out = Qfollow_binding(out, th);
+    if (!Jvariablep(out))
+        return Q_FALLBACK;
+    while ((xs = Qfollow_binding(xs, th)) != NIL) {
+        if (n == Q_WORDS || !Jlistp(xs) ||
+            !Qscalar(Qfollow_binding(Jcar(xs), th), &prefix[n]))
+            return Q_FALLBACK;
+        ++n;
+        xs = Jcdr(xs);
+    }
+    while (n) {
+        suffix = Jwlistcons(Qto_term(prefix[--n]), suffix, th);
+        Jinc_proof(th);
+        Sinc_proof(th);
+    }
+    return Junify(out, suffix, th);
+}
+
+static inline int Qsmall_int(int term, CELL *value, int th)
+{
+    return Qscalar(Qfollow_binding(term, th), value) && Qtag(*value) == Q_INT;
+}
 typedef struct QGoal QGoal;
 typedef int (*QRule)(QGoal *, QGoal *, int, int);
 struct QGoal {

@@ -2538,8 +2538,61 @@ gen_tail_arity(P,A) :-
     write('Jset_wp(save1,th);'),nl,
     write('return(NO);}'),nl,!.
 
+% Recognize the cut-first join by its clauses, independently of its name.
+tail_join(P) :-
+    n_clause_with_arity(P,3,[C,F]),
+    n_variable_convert(C,(Head :- (!,Call))),
+    Head =.. [P,[H|T],Y,[H|R]], Call =.. [P,T,Y,R],
+    n_variable_convert(F,(Base :- !)), Base =.. [P,[],B,B],
+    quick_distinct([H,T,Y,R]), quick_distinct([B]).
+
+gen_tail_cells(P,3) :-
+    tail_join(P), !,
+    write('int joined = Qtail_join(arg1,arg2,arg3,th);'),nl,
+    write('if (joined == YES) return Jprove_all(rest,Jget_sp(th),th);'),nl,
+    write('if (joined == NO) return NO;'),nl.
+gen_tail_cells(P,3) :-
+    tail_scan(P,Checks), !,
+    write('CELL b,d,h;'),nl,
+    write('if (Qsmall_int(arg2,&b,th) && Qsmall_int(arg3,&d,th)) {'),nl,
+    write('while (d.entity < INT_MASK) {'),nl,
+    write('int xs = Qfollow_binding(arg1,th);'),nl,
+    write('if (xs == NIL) return Jprove_all(rest,Jget_sp(th),th);'),nl,
+    write('if (!Jlistp(xs) || !Qsmall_int(Jcar(xs),&h,th)) break;'),nl,
+    write('long long diff = (long long)h.entity - b.entity;'),nl,
+    write('if (diff > INT_MASK || diff < -INT_MASK) break;'),nl,
+    gen_scan_checks(Checks),
+    write('Jinc_proof(th); Sinc_proof(th); ++d.entity;'),nl,
+    write('Jinc_proof(th); Sinc_proof(th); arg1 = Jcdr(xs);'),nl,
+    write('} arg3 = Jmakeint(d.entity); }'),nl.
+gen_tail_cells(_,_).
+
+% A successful step only reads integers and advances the list and counter.
+% Resume ordinary head matching at the first unsupported step.
+tail_scan(P,Checks) :-
+    n_clause_with_arity(P,3,[F,C]),
+    n_variable_convert(F,Base), Base =.. [P,[],A,B],
+    n_compiler_anonymous(A), n_compiler_anonymous(B),
+    n_variable_convert(C,(Head :- Body)),
+    Head =.. [P,[H|T],Y,D],
+    scan_checks(Body,H,Y,D,Checks,Next,Call), Checks = [_|_],
+    Call =.. [P,T,Y,Next], quick_distinct([H,T,Y,D,Next]).
+
+scan_checks((D =\= H-Y,Rest),H,Y,D,[diff|Cs],Next,Call) :-
+    scan_checks(Rest,H,Y,D,Cs,Next,Call).
+scan_checks((D =\= Y-H,Rest),H,Y,D,['-diff'|Cs],Next,Call) :-
+    scan_checks(Rest,H,Y,D,Cs,Next,Call).
+scan_checks((Next is D+1,Call),_,_,D,[],Next,Call).
+
+gen_scan_checks([]).
+gen_scan_checks([Expr|Cs]) :-
+    write('Jinc_proof(th); Sinc_proof(th); if (d.entity == '),
+    write(Expr),write(') return NO;'),nl,
+    gen_scan_checks(Cs).
+
 gen_tail_clause(P,A) :-
     gen_var_assign(1,A),
+    gen_tail_cells(P,A),
     write('int loop_sp,loop_ac,loop_wp;'),nl,
     write(loop),write(A),write(':'),nl,
     write('loop_sp = Jget_sp(th);'),nl,
