@@ -1117,18 +1117,6 @@ static inline void Sdump_chain(int x, int th)
     printf("\n");
 }
 
-static inline void Srepair(int x, int th)
-{
-    int y;
-
-    while(x != NIL){
-        y = Sback(x,th);
-        if(y != NIL)
-            blist[y][th].front = x;
-        x = y;
-    }
-}
-
 //-----------Quick-Prolog---------------------
 
 #include <stdint.h>

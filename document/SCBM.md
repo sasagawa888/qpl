@@ -786,15 +786,17 @@ There are two backtracking entry points, and **they are not equivalent**.
 The common restoration operation performed in these functions is:
 
 ```c
-lp[th] = proof_obj[blist[x][th].entity][LP_SCBM][th];
-op[th] = proof_obj[blist[x][th].entity][OP_SCBM][th];
+if (!Sprotect(x, th)) {
+    lp[th] = proof_obj[blist[x][th].entity][LP_SCBM][th];
+    op[th] = proof_obj[blist[x][th].entity][OP_SCBM][th];
+}
 front   = Sfront(x, th);
 first   = Sget_first(x, th);
 Sconc(front, first, th);
 return first;
 ```
 
-Here `x` denotes the node carrying the `FIRST` marker at the point of restoration. Reconnecting `front` directly to `first` removes the expanded segment from the active proof sequence. Restoring `lp` and `op` makes the allocated list/object space beyond the recorded boundaries available for reuse. **It does not zero or independently free every object**; the validity of this pointer rewind rests on the saved boundaries and the absence of surviving references to reclaimed entries.
+Here `x` denotes the node carrying the `FIRST` marker at the point of restoration. Reconnecting `front` directly to `first` removes the expanded segment from the active proof sequence. For an unprotected node, restoring `lp` and `op` makes the allocated list/object space beyond the recorded boundaries available for reuse. **It does not zero or independently free every object**; the validity of this pointer rewind rests on the saved boundaries and the absence of surviving references to reclaimed entries.
 
 The practical distinction is that `Sbacktrack1` preserves a retryable current NONDET node, whereas `Sbacktrack2` treats its initial node as already exhausted. The special `FIRST` cases encode the additional need to collapse a body expansion back to its original predicate before resuming execution.
 
@@ -828,18 +830,9 @@ The API depends on several conditions that should be stated explicitly in a form
 
 This appendix specifies the API **visible in the supplied source**. It does not claim to define the internals of `Junbind`, `Jget_sp`, the object allocation conventions outside these functions, or any additional standalone garbage collector such as `Scollect_proof` unless their definitions are supplied. Both `FIRST` restoration and direct clause cuts can reclaim list and object storage by rewinding `lp` and `op`.
 
-## PROTECT and REPAIR in SCBM
+## PROTECT and Proof-Sequence Restoration
 
-SCBM represents the current proof sequence as a doubly linked list. During execution, a goal may be replaced by the goals in the body of a selected clause. During backtracking, the expanded sequence may be replaced by the original goal so that another alternative can be explored.
-
-This representation allows SCBM to implement success continuations, failure continuations, and backtracking through operations on the proof sequence itself. It also enables garbage collection of proof-sequence objects when they are no longer required.
-
-However, deeply nested nondeterministic execution introduces two distinct problems:
-
-1. Proof objects and list nodes required by an earlier backtracking point must not be reclaimed prematurely.
-2. Restoring the original proof objects does not necessarily restore the consistency of the doubly linked list.
-
-SCBM addresses these problems through two complementary mechanisms: `PROTECT` and `REPAIR`.
+Nested nondeterministic goals may reuse the same continuation across several alternatives. SCBM must keep the continuation's storage available and reconnect its nodes when execution returns to an earlier choice point.
 
 ### PROTECT: Preserving Objects for Subsequent Backtracking
 
@@ -863,79 +856,13 @@ When a protected goal is restored, SCBM still performs the normal logical and st
 
 Thus, `PROTECT` does not prevent backtracking, nor does it permanently disable garbage collection. It prevents premature reclamation of proof-sequence storage while that storage may still be required by an enclosing nondeterministic computation.
 
-### REPAIR: Restoring the Integrity of the Proof Sequence
+### Maintaining Links During Expansion and Retry
 
-Preserving the proof objects is necessary, but it is not sufficient.
+For adjacent nodes `a` and `b` in the active proof sequence, forward execution follows `a.back` to `b`, and backtracking follows `b.front` to `a`.
 
-A proof-sequence node contains a reference to its proof object and two links:
-
-- `back`: the link to the next node in the forward execution direction.
-- `front`: the link to the previous node in the reverse direction.
-
-For two adjacent nodes `a` and `b`, the following invariant must hold:
-
-```text
-back(a)  = b
-front(b) = a
-```
-
-Under normal circumstances, operations such as `Scons()` and `Sconc()` maintain this invariant locally.
-
-When a clause has completely failed, its expanded proof sequence can be replaced by the original goal recorded through the `FIRST` mechanism. A local reconnection can be performed using an operation such as:
-
-```c
-front = Sfront(x, th);
-first = Sget_first(x, th);
-Sconc(front, first, th);
-```
-
-This reconnects the predecessor of the expanded segment to the original goal. It does not, however, reconstruct every reverse link within the restored continuation.
-
-In a deeply nested nondeterministic computation, the same continuation may have been reused during several successive expansions. Its reverse links may therefore refer to nodes belonging to a previous expansion, even though the original proof objects remain available and the forward chain has been restored.
-
-For example, consider the following schematic state:
-
-```text
-Forward chain (back links):
-
-    A --> B --> C --> D
-
-Reverse links after a partial restoration:
-
-    A <-- B <-- C     D --> X
-                       (stale front link)
-```
-
-Here, `X` is a node belonging to an earlier expansion. The forward chain is valid, but reverse traversal starting at `D` does not return through `C`. Backtracking can consequently follow the wrong proof sequence.
-
-The solution introduced in Quick-Prolog v1.80 is `Srepair()`. The repair operation uses the restored forward chain as the authoritative representation of the proof sequence and reconstructs the corresponding `front` links.
-
-Conceptually, for each adjacent pair of nodes in the affected sequence:
-
-```text
-for each node a in the affected forward chain:
-    b = back(a)
-    if b is not NIL:
-        front(b) = a
-```
-
-The enclosing connection and sequence boundaries must also remain consistent. This pseudocode describes the principle of the repair operation rather than its exact C implementation.
-
-After repair, the sequence is once again a consistent doubly linked list:
-
-```text
-    A <--> B <--> C <--> D
-```
-
-`REPAIR` does not create new logical alternatives, change variable bindings, or select a different clause. Its purpose is purely structural: to restore the bidirectional connectivity required for subsequent execution and backtracking.
-
-### Selective Application of REPAIR
-
-It is unnecessary to reconstruct the reverse links after every proof-sequence restoration. Ordinary local reconnections are sufficient when no protected continuation has been reused in a way that can invalidate its reverse links.
-
-The design therefore restricts repair to the relevant scopes containing `PROTECT` goals. Since these scopes can be identified during compilation, a `REPAIR` marker on the corresponding `FIRST` element can be used to indicate that restoring this element requires structural repair.
-
-This allows the ordinary backtracking path to remain inexpensive while performing additional reconstruction where required by nested nondeterminism. The cost of repair is proportional to the length of the affected sequence traversed, rather than the total size of the proof-object storage.
+- **Clause expansion.** The generated code builds the body from right to left with `Scons()`, starting with the existing continuation. Each new node records its successor in both `back` and `original_back` and updates the successor's `front` if present. `Sconc()` joins the predecessor to the new body. Expansion does not scan the rest of the continuation.
+- **Restoration at FIRST.** `Sbacktrack1()` and `Sbacktrack2()` call `Sconc(front, first, th)` to reconnect the predecessor to the original goal. This local operation also applies to protected nodes.
+- **Clause retry.** A cut may have removed later goals from the active sequence. When the current choice is nonzero, `Srelease()` follows `original_back` from the current goal and calls `Sconc()` at each step. This restores the saved order in both directions and resets the choices of subsequent nondeterministic goals.
 
 ### Example: Nested Nondeterministic Goals
 
@@ -950,24 +877,6 @@ test(X, Y, Z) :-
 
 The expected result is 24 ordered triples of distinct elements (`4 * 3 * 2`). When the last `select/3` exhausts its alternatives, execution backtracks to the second `select/3`, and eventually to the first.
 
-During this process, sections of the proof sequence are repeatedly expanded, restored, and reused. `PROTECT` preserves the storage necessary for these restorations, while `REPAIR` ensures that forward and reverse traversal describe the same sequence after restoration.
+For each new value of `X`, the second and third calls must run again. For each new value of `Y`, the third call must run again. `PROTECT` keeps the required storage available while the link operations described above restore the continuation.
 
-The test can be used to check that all 24 solutions are generated without duplicates or omissions, that enumeration terminates normally, and that the doubly linked list remains consistent throughout execution.
-
-The combination of these mechanisms also enabled the three-by-three magic-square program, which uses multiple nested calls to `select/3`, to execute successfully in the compiled SCBM system. Regression measurements of the Nine Queens program indicated that the additional repair mechanism did not introduce a substantial performance penalty in that workload.
-
-### Relationship Between PROTECT and REPAIR
-
-Although closely related, the two mechanisms address different aspects of proof-sequence restoration.
-
-| Mechanism | Responsibility | Problem prevented |
-| --- | --- | --- |
-| `PROTECT` | Preservation of proof objects and list-node storage | Premature reclamation or overwriting of objects required for backtracking |
-| `REPAIR` | Reconstruction of reverse links in the restored proof sequence | Inconsistent forward and reverse traversal after nested proof expansion |
-
-In short:
-
-- `PROTECT` ensures that the objects required for restoration remain available.
-- `REPAIR` ensures that the restored objects are correctly connected in the proof sequence.
-
-Both mechanisms work within the original SCBM architecture. They preserve its central principle: Prolog execution and backtracking can be represented through transformations of a doubly linked proof sequence derived from SLD resolution, without adopting the conventional WAM execution model.
+A regression test should check that enumeration terminates after exactly 24 distinct triples and that each triple contains three different elements from the input list.
