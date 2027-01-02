@@ -2546,6 +2546,38 @@ tail_join(P) :-
     n_variable_convert(F,(Base :- !)), Base =.. [P,[],B,B],
     quick_distinct([H,T,Y,R]), quick_distinct([B]).
 
+% Fuse only the static, strict-less-than partition and its difference-list sort.
+tail_partition(P) :-
+    type(P,4,tail), not(n_dynamic_predicate(P)),
+    n_clause_with_arity(P,4,[C,D,F]),
+    n_variable_convert(C,(Head :- (X < Y,!,Call))),
+    Head =.. [P,[X|T],Y,[X|L],R], Call =.. [P,T,Y,L,R],
+    quick_distinct([X,T,Y,L,R]),
+    n_variable_convert(D,(Other :- (!,Next))),
+    Other =.. [P,[A|B],V,U,[A|W]], Next =.. [P,B,V,U,W],
+    quick_distinct([A,B,V,U,W]),
+    n_variable_convert(F,(Base :- !)), Base =.. [P,[],Anon,[],[]],
+    n_compiler_anonymous(Anon).
+
+tail_sort(P) :-
+    n_clause_with_arity(P,3,[C,F]),
+    n_variable_convert(C,(Head :- (Split,Right,Left))),
+    Head =.. [P,[X|T],Out,End], Split =.. [Part,T,X,L,R],
+    Right =.. [P,R,Mid,End], Left =.. [P,L,Out,[X|Mid]],
+    quick_distinct([X,T,Out,End,L,R,Mid]),
+    n_variable_convert(F,(Base :- !)), Base =.. [P,[],B,B],
+    quick_distinct([B]), tail_partition(Part).
+
+gen_tail_cells(P,3) :-
+    tail_sort(P), !,
+    write('int sorted = Qtail_sort(arg1,arg2,arg3,th);'),nl,
+    write('if (sorted == YES) return Jprove_all(rest,Jget_sp(th),th);'),nl,
+    write('if (sorted == NO) return NO;'),nl.
+gen_tail_cells(P,4) :-
+    tail_partition(P), !,
+    write('int split = Qtail_partition(arg1,arg2,arg3,arg4,th);'),nl,
+    write('if (split == YES) return Jprove_all(rest,Jget_sp(th),th);'),nl,
+    write('if (split == NO) return NO;'),nl.
 gen_tail_cells(P,3) :-
     tail_join(P), !,
     write('int joined = Qtail_join(arg1,arg2,arg3,th);'),nl,

@@ -1686,6 +1686,100 @@ static inline int Qsmall_int(int term, CELL *value, int th)
 {
     return Qscalar(Qfollow_binding(term, th), value) && Qtag(*value) == Q_INT;
 }
+
+/* Validate before binding outputs or counting any simulated calls. */
+static inline int Qread_ints(int xs, CELL *a, int th)
+{
+    int n = 0;
+    while ((xs = Qfollow_binding(xs, th)) != NIL) {
+        if (n == Q_WORDS || !Jlistp(xs) || !Qsmall_int(Jcar(xs), a+n, th))
+            return -1;
+        ++n;
+        xs = Jcdr(xs);
+    }
+    return n;
+}
+
+/* Preserve the order on both sides, including values equal to the pivot. */
+static inline int Qsplit_ints(CELL *a, int n, CELL pivot, CELL *tmp, int th)
+{
+    int l = 0, r = n;
+    for (int i = 0; i < n; ++i) {
+        if (a[i].entity < pivot.entity)
+            tmp[l++] = a[i];
+        else
+            tmp[--r] = a[i];
+        Jinc_proof(th); Sinc_proof(th); /* comparison */
+        Jinc_proof(th); Sinc_proof(th); /* tail call */
+    }
+    for (int i = 0; i < l; ++i)
+        a[i] = tmp[i];
+    for (int i = l; i < n; ++i)
+        a[i] = tmp[n-1-i+l];
+    return l;
+}
+
+static inline int Qprepend_ints(CELL *a, int n, int end, int th)
+{
+    while (n)
+        end = Jwlistcons(Jmakeint(a[--n].entity), end, th);
+    return end;
+}
+
+static inline int Qtail_partition(int xs, int y, int left, int right, int th)
+{
+    CELL a[Q_WORDS], tmp[Q_WORDS], pivot;
+    left = Qfollow_binding(left, th);
+    right = Qfollow_binding(right, th);
+    if (left == right || !Jvariablep(left) || !Jvariablep(right) ||
+        !Qsmall_int(y, &pivot, th))
+        return Q_FALLBACK;
+    int n = Qread_ints(xs, a, th);
+    if (n < 0)
+        return Q_FALLBACK;
+    int l = Qsplit_ints(a, n, pivot, tmp, th);
+    if (Junify(left, Qprepend_ints(a, l, NIL, th), th) != YES)
+        return NO;
+    return Junify(right, Qprepend_ints(a+l, n-l, NIL, th), th);
+}
+
+/* Recurse on the smaller side to bound C stack use even for sorted input. */
+static void Qsort_ints(CELL *a, int n, CELL *tmp, int th)
+{
+    while (n) {
+        CELL pivot = a[0];
+        Jinc_proof(th); Sinc_proof(th); /* partition */
+        int l = Qsplit_ints(a+1, n-1, pivot, tmp, th);
+        for (int i = 0; i < l; ++i)
+            a[i] = a[i+1];
+        a[l] = pivot;
+        int r = n-1-l;
+        Jinc_proof(th); Sinc_proof(th); /* right */
+        Jinc_proof(th); Sinc_proof(th); /* left */
+        if (l < r) {
+            Qsort_ints(a, l, tmp, th);
+            a += l+1;
+            n = r;
+        } else {
+            Qsort_ints(a+l+1, r, tmp, th);
+            n = l;
+        }
+    }
+}
+
+static inline int Qtail_sort(int xs, int out, int end, int th)
+{
+    CELL a[Q_WORDS], tmp[Q_WORDS];
+    out = Qfollow_binding(out, th);
+    if (!Jvariablep(out) || out == Qfollow_binding(end, th))
+        return Q_FALLBACK;
+    int n = Qread_ints(xs, a, th);
+    if (n < 0)
+        return Q_FALLBACK;
+    Qsort_ints(a, n, tmp, th);
+    return Junify(out, Qprepend_ints(a, n, end, th), th);
+}
+
 typedef struct QGoal QGoal;
 typedef int (*QRule)(QGoal *, QGoal *, int, int);
 struct QGoal {

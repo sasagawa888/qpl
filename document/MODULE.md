@@ -45,11 +45,6 @@ See [Library predicates](SUPERSET.md#library-predicates) for examples.
  use_module(dcg).
  Starting from version 3.9, DCG must be loaded from a module when used.
 
-- Multiple world system
- use_module(mpworld).
- Starting from version 3.9, mpworld must be loaded from a module when used.
- see https://www.ipsj.or.jp/10jigyo/taikai/67kai/67program/html/event/ts10.pdf
-
 - List
  use_module(list).
  It includes basic predicates for list processing. Please refer to the following.

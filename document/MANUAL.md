@@ -6,8 +6,15 @@
 Omitting the option or specifying a value outside this range selects 30 million
 cells. Quick-Prolog applies the setting before loading files with `-c` or `-s`.
 
-The heap boundary stays at 5 million cells. The default leaves about 25 million
-working cells, and `-m 60` leaves about 55 million. The process also uses memory
+The heap occupies about 5 million cells. The remaining cells form the work area.
+
+| Command | Total cells | Approximate work area |
+|---|---:|---:|
+| `qpl -m 10` | 10 million | 5 million |
+| `qpl` | 30 million | 25 million |
+| `qpl -m 60` | 60 million | 55 million |
+
+The process also uses memory
 for other structures, including the [compiled proof tables](SCBM.md).
 Their sizes are fixed at compile time and independent of `-m`.
 
@@ -31,7 +38,7 @@ Checks if the numeric value of `E1` is less than the numeric value of `E2`.
 ### □ T1 = T2
 Attempts to unify `T1` and `T2`.
 
-### □ T1 \= T2
+### □ `T1 \= T2`
 Succeeds if `T1` does not unify with `T2`.
 
 ### □ Struct =.. List
@@ -49,13 +56,13 @@ Checks if `E1` is greater than or equal to `E2`.
 ### □ E1 =:= E2
 Checks if the numeric values of `E1` and `E2` are equal.
 
-### □ E1 =\= E2
+### □ `E1 =\= E2`
 Checks if the numeric values of `E1` and `E2` are not equal.
 
 ### □ T1 == T2
 Checks if `T1` and `T2` are identical (no unification performed).
 
-### □ T1 \== T2
+### □ `T1 \== T2`
 Checks if `T1` and `T2` are not identical.
 
 ### □ T1 @< T2
@@ -75,18 +82,21 @@ Checks if `T1` succeeds or is identical to `T2` in standard order.
 ## File Loading
 
 ### □ ['File']
-Loads Prolog code from a file using consult behavior.
-You can specify multiple files:
-['file1.pl', 'file2.pl'].
+Loads files with `consult/1`. You can specify several files at once.
 
+```prolog
+['file1.pl', 'file2.pl'].
+```
 
 ### □ [-'File']
-Loads Prolog code using reconsult behavior.  
-Existing clauses of the same predicate are replaced.
-Example:
+Loads files with `reconsult/1`, replacing existing clauses of the same predicate.
+
+```prolog
 [-'program.pl'].
-Multiple files are also allowed:
 [-'file1.pl', -'file2.pl'].
+```
+
+## Built-in Predicates
 
 ### □ abolish(Name/Arity)
 Removes all clauses of the specified predicate from the database.
@@ -258,22 +268,19 @@ E = 37544 .
 ### □ display(Term)
 Write the term to standard output with prefix notation. 
 
-### □ dpu(Handlein,Handleout)
-Allocate a second fundle to the open file.
+### □ dup(HandleIn,HandleOut)
+Creates a second handle for the open stream.
 
 ### □ edit(Filename)
-Switch from the interpreter to the editor for editing the file specified by Filename.
-Call Edlog as an editor. When you exit Edlog, the contents of the file will be read into the interpreter.
-If the environment variable EDITOR has a value, call that editor.
-
-example 
-
-```
-EDITOR=emacs
-```
+Opens the file in an editor and loads it with `reconsult/1` when the editor exits.
+This is equivalent to `edit(Filename, r)`. Quick-Prolog uses Edlog if `EDITOR` is unset.
+To choose another editor, run a shell command such as `export EDITOR=emacs` before starting Quick-Prolog.
 
 ### □ edit(Filename, Option)
-Option is an atom, either `r` or `c`. If it's `r`, the file is loaded using `reconsult`. If it's `c`, the file is loaded using `consult`.
+The atom `r` or `c` selects how Quick-Prolog loads the file when the editor exits.
+
+- `edit(Filename, r)` uses `reconsult/1` to replace existing clauses of the same predicate.
+- `edit(Filename, c)` uses `consult/1` to add clauses while keeping existing ones.
 
 ### □ eq(X, Y)
 Succeeds if `X` and `Y` are the same object (same address).
@@ -288,10 +295,6 @@ Removes all entries stored under the specified key.
 ### □ errcode(Code)
 Returns the code of the most recent error message.
 
-### □ expand_term(Term, NewTerm)
-DCG: Converts a DCG rule into an equivalent Prolog clause.
-
-
 ### □ fileerrors(Old, New)
 Specifies whether or not to output Linux I/O error messages, or checks the status of this setting.
 
@@ -304,11 +307,11 @@ Converts a floating point number to a string according to the Format specificati
 format is one of the following:
 
 - general 0s following are suppressed.
-- fixed (N) N gives the position of the decimal point (0-15).
-- scientific (N) N gives the number of decimal places in exponential notation. 
+- `fixed(N)` N gives the position of the decimal point (0-15).
+- `scientific(N)` N gives the number of decimal places in exponential notation.
 
 ### □ flush
-Remove all characters in the type-ahead buffer.
+Flushes the standard output buffer. Use `flush(Stream)` to flush a specific output stream.
 
 ### □ functor(Struct,Name,Arity)
 Deconstruct the structure Struct into its name Name and arity Arity, or construct a structure Struct from the given Name and Arity.
@@ -361,11 +364,8 @@ yes
 no
 ```
 
-### □ in(Port, Byte)
-Read one byte from the specified port.
-
 ### □ inc(N, X)
-Add 1 to number N and assign the result to X.
+Relates two integers such that `X = N + 1`. Supply a nonnegative integer for at least one argument.
 
 ### □ instance(Ref,Term)
 Returns the term for that reference number. 
@@ -373,7 +373,7 @@ Returns the term for that reference number.
 ### □ integer(X)
 Check if X is an integer. 
 
-### □int_text(Integer,String)
+### □ int_text(Integer,String)
 Convert an integer to a string, or convert a string to an integer. 
 
 ### □ X is E 
@@ -512,7 +512,7 @@ Sorts list `L1` into standard order, removes duplicates, and returns the result 
 ### □ spy(Name/Arity)
 Set a predicate as a debug spy point. 
 
-### □ statistics(Atom/Val)
+### □ statistics(Atom,Val)
 Returns information about system usage.
 
 Atom -> Val
@@ -520,7 +520,7 @@ free -> The number of free cells in the heap area
 wp -> The value of the working pointer
 sp -> The value of the stack pointer
 gc -> The number of times the garbage collector (GC) has been triggered
-ac -> The value of th variant pointer
+ac -> The value of the variant pointer
 
 ### □ stdin(FileHandle, Goal)
 Temporarily redirects standard input while executing `Goal`.
@@ -593,7 +593,7 @@ Write the term in the specified file.
 Write to standard output device so that the term can be read as a Prolog term
 Enclose the atom and function in quotation marks. 
 
-### □ writeq(Time,Term)
+### □ writeq(Handle,Term)
 Write the term to the specified file so that the term can be read as a Prolog term
 Enclose the atom and function in quotation marks. 
 
@@ -601,11 +601,10 @@ Enclose the atom and function in quotation marks.
 
 ## Extended Predicates
 
-- `compile_file(fn)`  
-  Compiles the Prolog code from the file `fn` and generates an object file.
+- `compile_file(File)` compiles a source file to an object file. Load the compiler with `use_module(compiler).` first.
 
-- `heapd(start, end)`  
-  Displays the heap region addresses from `start` to `end`.
+- `heapd(Start, End)`
+  Displays the heap region addresses from `Start` to `End`.
 
 - `measure(E)`  
   Measures and displays the execution time of the predicate `E`.
@@ -801,12 +800,12 @@ Sets the current input stream to Stream.
 Sets the current output stream to Stream.
 
 ### □ use_module(File)
-Loads the specified module. SCBM does not support `use_module/1` in a file that declares a module with `module/2`. In both interpreted and compiled programs, load the modules in the calling program and combine their exported predicates there.
+Loads the specified module. Quick-Prolog does not support `use_module/1` in a file that declares a module with `module/2`. In both interpreted and compiled programs, load the modules in the calling program and combine their exported predicates there.
 
 For example, `use_module(mode).` loads the [mode inference library](MODE.md), which exports `infer/1` and `mode/3`.
 
-### □ module(Module)
-Declares or sets the current module.
+### □ module(Module,Exports)
+Declares the module name and the list of exported predicates, as in `:- module(sample,[foo/1]).`.
 
 ### □ copy_term(T1,T2)
 Unifies T2 with a copy of T1.  
@@ -837,40 +836,41 @@ Succeeds if General subsumes (is more general than) Specific.
 
 ## Arithmetic Operators and Functions
 
-- pi Constant representing the value of π (pi).
-- X + Y Addition.
-- X - Y Subtraction.
-- X * Y Multiplication.
-- X / Y Division resulting in a floating-point number.
-- X // Y Integer division resulting in an integer.
-- X ^ Y Exponentiation (power).
-- X ** Y Exponentiation (power).
-- X << Y Bitwise left shift of X by Y positions (integers only).
-- X >> Y Bitwise right shift of X by Y positions (integers only).
-- X mod Y Modulo operation, returning the remainder of X divided by Y (integers only).
-- X /\ Y Logical AND.
-- X \/ Y Logical OR.
-- \X Complement (bitwise NOT).
-- X xor Y Exlusive OR.
-- abs(X) Absolute value of X.
-- sin(X) Sine of X.
-- asin(X) Arcsine (inverse sine) of X.
-- cos(X) Cosine of X.
-- acos(X) Arccosine (inverse cosine) of X.
-- tan(X) Tangent of X.
-- atan(X) Arctangent (inverse tangent) of X.
-- exp(X) Exponential function of X.
-- ln(X) Logarithm of X.
-- log(X) Base-10 logarithm of X.
-- sqrt(X) Square root of X.
-- round(X,Y) Round X to N decimal places. N is an integer between 0 and 15.
-- integer(X) Transform X to integer.
-- float(X) Transform X to float. 
-- randi(n) Random integer between 0 and n (inclusive).
-- random Random floating-point number between 0 and 1 (inclusive).
+- `pi` Constant representing the value of π (pi).
+- `X + Y` Addition.
+- `X - Y` Subtraction.
+- `X * Y` Multiplication.
+- `X / Y` Division resulting in a floating-point number.
+- `X // Y` Integer division resulting in an integer.
+- `X div Y` Integer division.
+- `X ^ Y` Exponentiation (power).
+- `X ** Y` Exponentiation (power).
+- `X << Y` Bitwise left shift of X by Y positions (integers only).
+- `X >> Y` Bitwise right shift of X by Y positions (integers only).
+- `X mod Y` Modulo operation, returning the remainder of X divided by Y (integers only).
+- `X /\ Y` Bitwise AND.
+- `X \/ Y` Bitwise OR.
+- `\X` Complement (bitwise NOT).
+- `X xor Y` Exclusive OR.
+- `abs(X)` Absolute value of X.
+- `sin(X)` Sine of X.
+- `asin(X)` Arcsine (inverse sine) of X.
+- `cos(X)` Cosine of X.
+- `acos(X)` Arccosine (inverse cosine) of X.
+- `tan(X)` Tangent of X.
+- `atan(X)` Arctangent (inverse tangent) of X.
+- `exp(X)` Exponential function of X.
+- `ln(X)` Natural logarithm of X.
+- `log(X)` Base-10 logarithm of X.
+- `sqrt(X)` Square root of X.
+- `round(X,N)` Round X to N decimal places. N is an integer between 0 and 15.
+- `integer(X)` Transform X to integer.
+- `float(X)` Transform X to float.
+- `randi(N)` Uses nonnegative integer N as a bit mask on a random integer.
+- `random` Random floating-point number between 0 and 1 (inclusive).
 
 ## Debugger command
-Start debugging by running the program. When the program reaches a spy point, it will be executed. At that point, the debugger will pause the program and display the port and goal at the current position. For example, enable the debugger, set a spy point on the predicate my_appendn, and then start debugging my_append.
+Start debugging by running the program. When the program reaches a spy point, it will be executed. At that point, the debugger will pause the program and display the port and goal at the current position. For example, enable the debugger, set a spy point on the predicate my_append/3, and then start debugging my_append.
 
 
 ```
@@ -899,9 +899,7 @@ yes
 
 After finishing debugging, run the notrace command. If you forget to do this, it will slow down the execution of your program.
 
-prolog
-
-```
+```prolog
 ?- notrace.
 ```
 
@@ -925,8 +923,6 @@ Suspend and terminate the program. Turn off the debugger and return to the inter
 - b
 The program being debugged does not exit but returns to the interpreter prompt. By typing end_of_file, you can exit the suspended state and continue debugging. Multiple interpreter prompts will be displayed for each valid interruption. For example, if there are three interruptions enabled, the interpreter prompt will display:
 
-prolog
-
 ```
 ???-
 ```
@@ -943,7 +939,7 @@ Exit the interpreter and return to the Linux prompt.
 - f
 Directly advance the debugger to the FAIL port. This command is valid if you know that the goal will fail.
 
-- h
+- h or ?
 Display the help screen.
 
 - l
@@ -957,13 +953,14 @@ Skip to the EXIT or FAIL port of the goal. However, if there is a spy point set 
 
 - s
 Skip to the EXIT or FAIL port of the goal, even if there are other spy points in the goal. This command can only be used from the CALL or REDO ports.
-<esc>
-This is the same as pressing the escape key or entering the s command.
+
+- Esc
+Has the same effect as `s`.
 
 - w
 Write the current goal to the output.
 
-- X
+- x
 This command can be used at the FAIL or REDO port. It causes the debugger to continue failing until it reaches a CALL or EXIT port.
 
 - @
@@ -974,8 +971,7 @@ At the EXIT port, this command causes the debugger to proceed to the REDO port o
 
 
 ## DCG
-To use DCG call module.
-use_module(dcg).
+Load the grammar module with `use_module(dcg).` It exports `phrase/2`, `phrase/3` and `dcg_expand/1`.
 
 The following is an example from Professor Hideyuki Nakashima's "Prolog".
 
@@ -991,7 +987,7 @@ Article-> a
 Noun-> dog
 Noun-> postman
 Verb phrase-> verb, noun phrase
-Verb-> bits 
+Verb-> bites
 ```
 It's possible to write this directly in Prolog, but there's an easier way.
 That is DCG. It is possible to write the above rules almost as they are.
@@ -1017,7 +1013,7 @@ noun　n
 noun　phrase　np
 verb　v
 determiner　det
-verb　phrase
+verb　phrase　vp
 ```
 
 Let's run this on the Quick-Prolog processing system.
@@ -1054,58 +1050,49 @@ When I typed a semicolon and backtracked, some sentences came out.
 The meaning is strange, but it follows the grammatical rules. 
 
 
-## compiler
-To use compiler call module.
-use_module(compiler).
+## Compiler
 
-and...
-compile_file(filename)
+Start Quick-Prolog in the repository root and run the following queries.
+`compile_file/1` translates the Prolog source to C and compiles it with GCC.
 
-Make a file with the Prolog code to compile in this way.
-Convert to C language and compile to object file with GCC.
+```prolog
+?- use_module(compiler).
+?- compile_file('tests/queens.pl').
+?- ['tests/queens.o'].
+```
 
-For example, when compiling 9queens
+You can also load the generated file with `consult('tests/queens.o').`
+The compiler converts some tail-recursive calls into loops. See the [benchmarks](BENCH.md).
 
-compile_file('tests/queens.pl').
+### Backtracking over compiled predicates
 
-will do. This will generate a file called queens.o.
+With the compiler loaded, run `compile_file('./example/tamura.pl').` and then
+`['./example/tamura.o'].`
 
-Enter ['tests/queens.o']. Or consult('queens.o'). To load it.
-After that, you can use it like a normal predicate.
+- `nat(X).` enumerates natural numbers as `0`, `s(0)`, `s(s(0))`, and so on. Each `s/1` adds one.
+- `nat(X),prime(X).` and `primes(X).` enumerate primes in the same representation, starting with 2, 3, 5, 7 and 11.
 
-Partially processed tail recursive optimization. With queens, the execution speed is close to that of SWI-Prolog. 
-
-For a [compiled backtracking example](COMPILER.md#backtracking-over-compiled-predicates),
-load `['./example/tamura.o'].` after compiling `example/tamura.pl`.
-Try `nat(X).` to enumerate natural numbers from zero or `nat(X),prime(X).`
-to enumerate primes. Type `;` for the next answer or `.` to stop.
-
-## Multiple World Mechanism
-:- use_module(mpworld).
-
-The multiple world mechanism similar to that implemented in Dr. Hideyuki Nakajima's Prolog/KR is extended. Use the with/2 predicate.
-There is an example in the mpw.pl file in the tests folder.
-See Chapter 7 https://stacks.stanford.edu/file/druid:bv252vf8932/bv252vf8932.pdf
+Type `;` for the next answer or `.` to stop. See the [worked example](COMPILER.md#backtracking-over-compiled-predicates).
 
 ## Edlog editor
-Edlog is editor for Quick-Prolog.
+Edlog is the Quick-Prolog editor.
 
 
 ### invoke
-`edlog`  or `edlog filename` onterminal.
+Run `edlog` or `edlog filename` in a terminal.
 
-For more details, enter ctrl+h. see help. 
+Press Ctrl+H for help.
 
 
-# builtin predicate
+## Built-in predicate index
 
 ```
 <
-=/
+=
 \=
-= ..
+=..
 =<
-> 
+>
 >=
 =:=
 =\=
@@ -1133,6 +1120,7 @@ assert/1
 asserta/1
 assertz/1
 atom/1
+atom_string/2
 atomic/1
 break/0
 call/1
@@ -1156,14 +1144,16 @@ directory/6
 display/1
 dup/2
 edit/1
+edit/2
 eq/2
 erase/1
 eraseall/1
-expand_term/2
 fail/0
 float/1
 float_text/3
-flush/0 
+flush/0
+flush/1
+functor/3
 gc/1
 get/1
 get/2
@@ -1171,18 +1161,17 @@ get0/1
 get0/2
 get0_noecho/1
 halt/0
-in/2
 inc/2
 instance/2
 integer/1
 int_text/2
 is/2
 keysort/2
-length/2
 listing/0
 listing/1
 list_text/2
 mkdir/1
+module/2
 name/2
 nl/0
 nl/1
@@ -1190,7 +1179,6 @@ nonvar/1
 nospy/1
 notrace/0
 number/1
-out/1
 open/3
 read/1
 read_line/2
@@ -1199,6 +1187,7 @@ recorda/3
 recordh/3
 recordz/3
 ref/1
+removeallh/1
 reset_op/0
 retrieveh/3
 rmdir/1
@@ -1207,10 +1196,15 @@ seeing/1
 seen/0
 shell/1
 sort/2
+statistics/2
+stdin/2
+stdinout/3
+stdout/2
 spy/1
 string/1
 string_length/2
 string_term/2
+substring/4
 syntaxerrors/2
 system/1
 tell/1
@@ -1219,6 +1213,7 @@ told/0
 time/1
 trace/0
 true/0
+use_module/1
 var/1
 write/1
 write/2
@@ -1226,39 +1221,5 @@ writeq/1
 writeq/2
 ```
 
-# builtin (extension)
-See document/SUPERSET.md
-
-
-# Arithmetic Operators and Functions
-```
-pi  constant 3.1415...
-X + Y
-X - Y
-X * Y
-X / Y
-X // Y
-X div Y
-X ^ Y  expt
-X ** Y expt
-X << Y leftshift
-X >> Y rightshift
-X /\ Y logical and
-X \/ Y logical or
-\  complement
-X mod Y 
-abs(X) 
-sin(X)
-asin(X)
-cos(X)
-acos(X)
-tan(X)
-atan(X)
-exp(X)
-ln(X)
-log(X)
-sqrt(X)
-round(X,N)　Round X to N decimal places. N is an integer between 0 and 15.　
-randi(n)    generate random integer (n >= x >= 0) 
-random generate random float (1 >= x >= 0)
-```
+## Extensions
+See [SUPERSET.md](SUPERSET.md)

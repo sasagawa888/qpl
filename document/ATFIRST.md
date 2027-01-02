@@ -75,9 +75,6 @@ This is a description of the List library.
 ![Module](MODULE.md)
 This is a description of the module functionality in Quick-Prolog.
 
-![MultipleWorld](MPW.md)
-This is a description of Professor Hideyuki Nakashima's multiple world mechanism.
-
 ![OpenGL](OPENGL.md)
 This is a library for interfacing with OpenGL.
 

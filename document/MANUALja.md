@@ -2,7 +2,7 @@
 
 ## 起動時のセル数の指定
 
-`scbm -m N` で、確保するセル数を 100 万単位で指定します。N は 10～60 の整数です。
+`qpl -m N` で、確保するセル数を 100 万単位で指定します。N は 10～60 の整数です。
 指定を省略した場合や範囲外の値を指定した場合は、既定の 3,000 万セルを確保します。
 `-c` や `-s` でファイルを読み込む前に、この設定が反映されます。
 
@@ -10,23 +10,24 @@
 
 | 起動例 | 総セル数 | 作業領域の目安 |
 |---|---:|---:|
-| `scbm -m 10` | 1,000 万 | 500 万 |
-| `scbm` | 3,000 万 | 2,500 万 |
-| `scbm -m 60` | 6,000 万 | 5,500 万 |
+| `qpl -m 10` | 1,000 万 | 500 万 |
+| `qpl` | 3,000 万 | 2,500 万 |
+| `qpl -m 60` | 6,000 万 | 5,500 万 |
 
-プロセスはセル配列のほかにもメモリを使います。コンパイル版の証明用テーブルの大きさは
+プロセスはセル配列のほかにもメモリを使います。[コンパイル版の証明用テーブル](SCBM.md)の大きさは
 コンパイル時に決まり、`-m` を変更しても変わりません。
 
 [Boyer のベンチマーク](BENCH.md)を実行するには、リポジトリのルートで
-`./scbm -m 60 -c bench/boyer.pl` を起動し、プロンプトで `top.` と入力します。
+`./qpl -m 60 -c bench/boyer.pl` を起動し、プロンプトで `top.` と入力します。
 
 ## 組み込み演算子
 
-### □ ;
-ゴールとゴールの区切りを表す。選言
-
 ### □ ,
-ゴールとゴールの区切りを表す。連言
+連言を表す。`P, Q` は `P` と `Q` がともに成功すると成功する。
+
+### □ ;
+選言を表す。`P ; Q` はまず `P` を試し、失敗するかバックトラックで解を使い切ると `Q` を試す。
+トップレベルでは、解の表示後に `;` を入力すると次の解を求められる。
 
 ### □ E1 < E2
 E1の値がE2の値より小さいかどうかを調べる。
@@ -34,10 +35,10 @@ E1の値がE2の値より小さいかどうかを調べる。
 ### □ T1 = T2
 T1とT2をユニフィケーションするように試みる。
 
-### □　T1 \\= T2
+### □ `T1 \= T2`
 T1がT2にユニフィケーションしたら失敗する。
 
-### □　Struct =.. List
+### □ Struct =.. List
 univと言われている。ストラクチャをリストにあるいはリストをストラクチャに変換する。
 
 ### □ E1 =< E2
@@ -52,19 +53,19 @@ E1の値がE2の値より大きいかまたは、等しいかを調べる。
 ### □ E1 =:= E2
 E1とE2の値が等しいかどうかを調べる。
 
-### □ E1 =\\= E2
+### □ `E1 =\= E2`
 E1とE2の値が等しくないかどうかを調べる。
 
 ### □ T1 == T2
 項１と項２が同一かどうかを調べる。
 
-### □ T1 \\== T2
+### □ `T1 \== T2`
 T1とT2が同一でないかどうかを調べる。
 
 ### □ T1 @< T2
 T1がT2の前にあるかどうかを調べる。
 
-### □ T1 @＝< T2
+### □ T1 @=< T2
 T1がT2の前にあるかまたは等しいかどうかを調べる。
 
 ### □ T1 @> T2
@@ -74,18 +75,26 @@ T1がT2の後にあるかどうかを調べる。
 ### □ T1 @>= T2
 T1がT2の後にあるかまたは等しいかどうかを調べる。
 
-### □ [Filename]
-consult述語を用いてファイルからデータベースに読み込む。
--Filenameを使ったときはresoncult述語が使われる。
-ファイルを複数指定することもできる。[Filename1,filename2,...]
+## ファイルの読み込み
 
-### □ [-'Filename']
-`[-'Filename']` を使ったときは **reconsult** の動作になる。  
-（同名述語がある場合は置き換える。）
+### □ ['File']
+`consult/1` でファイルを読み込む。複数のファイルを指定できる。
 
-複数指定もできる。`[-'file1.pl', -'file2.pl', ...]`
+```prolog
+['file1.pl', 'file2.pl'].
+```
 
-### □ abolish(name/Arity)
+### □ [-'File']
+`reconsult/1` でファイルを読み込み、同名の述語の既存の節を置き換える。
+
+```prolog
+[-'program.pl'].
+[-'file1.pl', -'file2.pl'].
+```
+
+## 組み込み述語
+
+### □ abolish(Name/Arity)
 データべースから指定の名前をアリティーを持つすべての節を取り除く。
 
 ### □ abort
@@ -260,28 +269,22 @@ E = 37544 .
 ### □ display(Term)
 前置記法で項を標準出力装置に書き出す。
 
-### □ dpu(Handlein,Handleout)
+### □ dup(HandleIn,HandleOut)
 オープンされているファイルに第２のハンドルを割り当てる。
 
 ### □ edit(Filename)
-Filenameで指定したファイルのエディトのため、インタープリタからエディタに切り換える。
-エディタとしてedlogを呼び出す。Edlogを終了するとファイルの内容はインタプリタに読み込まれる。
-環境変数EDITORに値が設定されている場合にはそのエディタを呼び出す。
+指定したファイルをエディタで開き、終了後に `reconsult/1` で読み込む。
+`edit(Filename, r)` と同じ動作をする。環境変数 `EDITOR` が未設定なら Edlog を使う。
+別のエディタを使う場合は、起動前にシェルで `export EDITOR=emacs` などと設定する。
 
-例
+### □ edit(Filename, Option)
+エディタ終了後の読み込み方法をアトム `r` または `c` で指定する。
 
-```
-EDITOR=emacs
-```
-### □ edit(Filename,Option)
-Optionはatomのrまたはcです。rの場合にはreconsultでファイルを読み込みます。
-cの場合にはconsultでファイルを読み込みます。
+- `edit(Filename, r)` は `reconsult/1` で同名の述語の既存の節を置き換える。
+- `edit(Filename, c)` は `consult/1` で既存の節を残して新しい節を追加する。
 
 ### □ eq(X,Y)
 XとYが同じデータオブジェクトであり、かつ同じアドレスにストアされているかを調べる。
-
-### □ expand_term(Term,Newterm)
-DCG：限定節文法の項を等価なProlog項に変換する。
 
 ### □ erase(Ref)
 指定の参照番号で格納されている項を取り除く。
@@ -303,11 +306,11 @@ Xが浮動小数点数かどうかを調べる。
 formatは次のうちのいずれかである。
 
 - general 後に続く０はサプレスされる。
-- fixed(N) Nは小数点の位置（０－１５）を与える。
-- scientific(N) Nは指数表記法での小数点の桁数を与える。
+- `fixed(N)` Nは小数点の位置（０－１５）を与える。
+- `scientific(N)` Nは指数表記法での小数点の桁数を与える。
 
 ### □ flush
-タイプアヘッドバッファ内のすべての文字を取り除く
+標準出力のバッファをフラッシュする。`flush(Stream)` では指定した出力ストリームをフラッシュする。
 
 ### □ functor(Struct,Name,Arity)
 ストラクチャ名とアリティーを戻す。
@@ -360,13 +363,16 @@ yes
 no
 ```
 
+### □ inc(N,X)
+整数の関係 `X = N + 1` を表す。少なくとも一方に非負整数を指定する。
+
 ### □ instance(Ref,Term)
 その参照番号の項を戻す。
 
 ### □ integer(X)
 Ｘが整数かどうかを調べる。
 
-### □int_text(Integer,String)
+### □ int_text(Integer,String)
 整数をストリングに変換するか、又はストリングを整数に変換する。
 
 ### □ X is E 
@@ -397,7 +403,7 @@ Eを評価し、その値をXにユニフィケーションする
 ### □ listing([Name/Arity,Name/Arity])
 標準出力装置に現在のデータベースの中の指定の述語または述語のリストに対するすべての節を書き出す。
 
-### □ list_text(List,AtomString)
+### □ list_text(List,AtomOrString)
 文字リストをアトム（アトムが既に存在すれば）またはストリングに変換するか、アトムまたはストリングを
 文字リストに変換する。
 
@@ -497,7 +503,7 @@ Quick-Prolog起動時にセーブしたファイルを読み込む。
 ### □ shell(Command)
 BASHコマンドを実行し、成功する。
 
-### □sort(L1.L2)
+### □ sort(L1,L2)
 リストL1を標準の順序に並び替え、重複を排除しL2にソート済みリストを戻す。
 
 ### □ spy(Name/Arity)
@@ -516,7 +522,7 @@ ac   -> variant-pointerの値
 ### □ stdin(FileHandle,Goal)
 そのゴールの間、標準入力を変更する。
 
-### □ stdout(FileHandle.Goal)
+### □ stdout(FileHandle,Goal)
 そのゴールの間、標準出力を変更する。
 
 ### □ stdinout(InFile,OutFile,goal)
@@ -584,20 +590,17 @@ Xが未束縛変数かどうかを調べる。
 標準出力装置に書き、その項がProlog項として読み出しが可能なように、
 アトムと関数子を引用符で囲む。
 
-### □ writeq(Time,Term)
+### □ writeq(Handle,Term)
 項を指定のファイルに書き、その項がProlog項として読み出しが可能なように、
 アトムと関数子を引用符で囲む。
 
 
 ## 拡張述語
-- compile_file(fn)
-ファイルネームfnのPrologコードをコンパイルしてオブジェクトファイルを生成します。
+- `compile_file(File)` を使うには `use_module(compiler).` を実行します。指定したソースからオブジェクトファイルを生成します。
 
-- heapd(start,end)
-整数startから整数endまでのheap領域のアドレスを表示します。
+- `heapd(Start, End)` はヒープ領域のアドレスを Start から End まで表示します。
 
-- measure(E)
-述語Eの実行時間を計測して表示します。
+- `measure(E)` はゴール E の実行時間を計測して表示します。
 
 
 ## 組み込み述語とライブラリ述語
@@ -831,8 +834,8 @@ Goal 実行中に throw/1 により送出された例外が Catcher と一致し
 
 例えば、`use_module(mode).` で[モード推論ライブラリ](MODE.md)をロードすると、`infer/1` で引数の入出力を推論し、`mode/3` で結果を参照できる。
 
-### □ module(Module)
-現在のモジュールを設定または宣言する。
+### □ module(Module,Exports)
+モジュール名と公開述語のリストを宣言する。例は `:- module(sample,[foo/1]).`。
 
 
 ### □ copy_term(T1,T2)
@@ -863,47 +866,47 @@ Head に一致するすべての節を削除する。
 ### □ subsumes_term(General,Specific)
 General が Specific を包含する（より一般である）場合に成功する。
 
-## 関数
+## 算術演算子と関数
 
-- pi             定数　円周率
-- X + Y          加算
-- X - Y　        減算
-- X * Y　        乗算
-- X / Y　        通常の除算　結果は浮動小数点数
-- X // Y　       整数の除算　結果は整数。
-- X ^ Y          べき乗
-- X ** Y         べき乗
--  X << Y         XをYだけ左へビットシフトする。（整数のみ）
-- X >> Y         XをYだけ右へビットシフトする。（整数のみ）
-- X mod Y        XをYで割った剰余（整数のみ）
-- X /\ Y         論理積
-- X \/ Y         論理和
-- \X  complement
-- X xor Y        排他的論理和
-- abs(X)         Xの値の絶対値
-- sin(X)　       Xの正弦関数
-- asin(X)　      Xの逆正弦関数
-- cos(X) 　      Xの余弦関数
-- acos(X)　      Xの逆余弦関数
-- tan(X)　       Xの正接関数
-- atan(X)　      Xの逆正接関数
-- exp(X)　　     Xの指数関数
-- ln(X)          Xの自然対数関数
-- log(X)　　     Xの常用対数関数
-- sqrt(X)        Xの平方根
-- round(X,Y)     Xを小数点以下N桁に丸める。Nは０〜１５の整数」
-- integer(X)     Xを整数に変換する。
-- float(X)       Xを浮動小数点数に変換する。
-- randi(n)       n以下0以上の整数乱数
-- random 　      １以下０以上の浮動小数点数乱数
+- `pi` 定数　円周率
+- `X + Y` 加算
+- `X - Y` 減算
+- `X * Y` 乗算
+- `X / Y` 通常の除算　結果は浮動小数点数
+- `X // Y` 整数の除算　結果は整数。
+- `X div Y` 整数除算。
+- `X ^ Y` べき乗
+- `X ** Y` べき乗
+- `X << Y` XをYだけ左へビットシフトする。（整数のみ）
+- `X >> Y` XをYだけ右へビットシフトする。（整数のみ）
+- `X mod Y` XをYで割った剰余（整数のみ）
+- `X /\ Y` 論理積
+- `X \/ Y` 論理和
+- `\X` ビット反転
+- `X xor Y` 排他的論理和
+- `abs(X)` Xの値の絶対値
+- `sin(X)` Xの正弦関数
+- `asin(X)` Xの逆正弦関数
+- `cos(X)` Xの余弦関数
+- `acos(X)` Xの逆余弦関数
+- `tan(X)` Xの正接関数
+- `atan(X)` Xの逆正接関数
+- `exp(X)` Xの指数関数
+- `ln(X)` Xの自然対数関数
+- `log(X)` Xの常用対数関数
+- `sqrt(X)` Xの平方根
+- `round(X,N)` Xを小数点以下N桁に丸める。Nは0〜15の整数
+- `integer(X)` Xを整数に変換する。
+- `float(X)` Xを浮動小数点数に変換する。
+- `randi(N)` 非負整数 N をビットマスクとして乱数とのビット積を返す。
+- `random` １以下０以上の浮動小数点数乱数
 
 
 ## デバッガコマンド
 プログラムを起動することでデバッグを開始する。プログラムはスパイポイントに達する
 まで実行される。そこに達すると、デバッガはプログラムを停止させ、呼び出し番号、
 ポート、及び現在のプログラムの位置するゴールを表示する。
-例えば、デバッガをオンにし、スパイポイントを,my_appendにセットして述語
-my_appendのデバッグを開始する。
+例えば、デバッガをオンにし、`my_append/3` にスパイポイントを設定してデバッグを開始する。
 
 ```
 ?- ['tests/test.pl'].
@@ -984,7 +987,7 @@ end_of_fileと入力することにより、中断状態は解除され、デバ
 デバッガを直接FAILポートまで進ませます。すでにそのゴールが失敗であることが
 わかっている場合に有効なコマンドです。
 
-### h
+### h または ?
 ヘルプスクリーンを表示します。
 
 ### l（エル）
@@ -1003,13 +1006,13 @@ end_of_fileと入力することにより、中断状態は解除され、デバ
 ゴールの中に他のスパイポイントがあっても、そのゴールのexitポートあるいは、FAILポートにスキップ
 します。このコマンドはCALLポートまたはREDOポートからだけ使用できます。
 
-### <esc>
+### Esc
 エスケープキー　sを入力することと同じです。
 
 ### w
 現在のゴールを書き出します。
 
-### X
+### x
 FAILポートあるいはREDOポートで使用できます。
 CALLポートあるいはEXITポートに達するまで、デバッガに失敗を続けさせます。
 
@@ -1025,8 +1028,7 @@ EXITポートで使用され、デバッガに現在のゴールのREDOポート
 
 
 ## DCG：限定節文法
-DCGを使うためにはモジュールを呼び出してください。
-use_module(dcg).
+`use_module(dcg).` でモジュールを読み込む。公開述語は `phrase/2`、`phrase/3`、`dcg_expand/1`。
 
 以下は中島秀之先生の「Prolog」（産業図書）にある例です。
 
@@ -1110,23 +1112,18 @@ no
 
 
 ## コンパイラ
-コンパイラは `use_module(compiler).` で読み込みます。
 
-compile_file(filename)
+プロジェクトのルートで Quick-Prolog を起動し、次の順に実行します。
+`compile_file/1` は Prolog のソースを C に変換し、GCC でコンパイルします。
 
-引数にコンパイルする Prolog のソースファイルを指定します。
-C言語に変換し、さらにGCCでオブジェクトファイルにコンパイルします。
+```prolog
+?- use_module(compiler).
+?- compile_file('tests/queens.pl').
+?- ['tests/queens.o'].
+```
 
-例えば9queensをコンパイルする場合には
-
-compile_file('tests/queens.pl').
-とします。これによりqueens.oというファイルが生成されます。
-
-['tests/queens.o']. あるいは　consult('queens.o').　と入力すると読み込まれます。
-あとは通常の述語と同様に使えます。
-
-部分的に末尾再帰最適化の処理をしました。queensではSWI-Prologに近い実行速度がでます。
-
+生成した `tests/queens.o` は `consult('tests/queens.o').` でも読み込めます。
+コンパイラは一部の末尾再帰をループに変換します。[性能測定](BENCH.md)も参照してください。
 
 ### コンパイルした述語でのバックトラック
 
@@ -1140,12 +1137,6 @@ compile_file('tests/queens.pl').
 解が表示されたら、`;` で次の解を求め、`.` で列挙を終了します。
 [実行例を見る](COMPILER.md#backtracking-over-compiled-predicates)
 
-## 多重世界機構
-:- use_module(mpworld).
-
-中島秀之先生のProlog/KRに実装されていたものと同様な多重世界機構を拡張してあります。with/2述語を使います。
-testsフォルダのmpw.plファイルに例題があります。参照　第7章　https://www.jstage.jst.go.jp/article/jjsai/2/3/2_367/_pdf
-
 ## Edlog エディタ
 EdlogはQuick-Prolog専用のエディタです。
 
@@ -1155,15 +1146,15 @@ edlog  あるいは　edlog filename と端末から入力してください。
 
 
 
-# 組込み述語
+## 組み込み述語一覧
 
 ```
 <
-=/
+=
 \=
-= ..
+=..
 =<
-> 
+>
 >=
 =:=
 =\=
@@ -1191,6 +1182,7 @@ assert/1
 asserta/1
 assertz/1
 atom/1
+atom_string/2
 atomic/1
 break/0
 call/1
@@ -1214,14 +1206,16 @@ directory/6
 display/1
 dup/2
 edit/1
+edit/2
 eq/2
 erase/1
 eraseall/1
-expand_term/2
 fail/0
 float/1
 float_text/3
-flush/0 
+flush/0
+flush/1
+functor/3
 gc/1
 get/1
 get/2
@@ -1229,16 +1223,17 @@ get0/1
 get0/2
 get0_noecho/1
 halt/0
-in/2
 inc/2
 instance/2
 integer/1
+int_text/2
 is/2
 keysort/2
-length/2
 listing/0
 listing/1
+list_text/2
 mkdir/1
+module/2
 name/2
 nl/0
 nl/1
@@ -1246,7 +1241,6 @@ nonvar/1
 nospy/1
 notrace/0
 number/1
-out/1
 open/3
 read/1
 read_line/2
@@ -1255,6 +1249,7 @@ recorda/3
 recordh/3
 recordz/3
 ref/1
+removeallh/1
 reset_op/0
 retrieveh/3
 rmdir/1
@@ -1263,10 +1258,15 @@ seeing/1
 seen/0
 shell/1
 sort/2
+statistics/2
+stdin/2
+stdinout/3
+stdout/2
 spy/1
 string/1
 string_length/2
 string_term/2
+substring/4
 syntaxerrors/2
 system/1
 tell/1
@@ -1275,6 +1275,7 @@ told/0
 time/1
 trace/0
 true/0
+use_module/1
 var/1
 write/1
 write/2
@@ -1282,39 +1283,5 @@ writeq/1
 writeq/2
 ```
 
-# 組み込み述語（拡張）
-document/SUPERSET.mdをご参照ください。
-
-
-# 関数
-```
-pi             定数　円周率
-X + Y          加算
-X - Y　        減算
-X * Y　        乗算
-X / Y　        通常の除算　結果は浮動小数点数
-X // Y　       整数の除算　結果は整数。
-X div Y        整数の除算　結果は整数。(ISO)
-X ^ Y          べき乗
-X ** Y         べき乗(ISO)
-X << Y         XをYだけ左へビットシフトする。（整数のみ）
-X >> Y         XをYだけ右へビットシフトする。（整数のみ）
-X mod Y        XをYで割った剰余（整数のみ）
-X /\ Y         論理積
-X \/ Y         論理和
-\X  complement ビットごとの補数（ビット反転）
-abs(X)         Xの値の絶対値
-sin(X)　       Xの正弦関数
-asin(X)　      Xの逆正弦関数
-cos(X) 　      Xの余弦関数
-acos(X)　      Xの逆余弦関数
-tan(X)　       Xの正接関数
-atan(X)　      Xの逆正接関数
-exp(X)　　     Xの指数関数
-ln(X)          Xの自然対数関数
-log(X)　　     Xの常用対数関数
-sqrt(X)        Xの平方根関数
-round(X,N)     Xを小数点以下N桁に丸める。Nは０〜１５の整数
-randi(n)       n以下0以上の整数乱数
-random　       １以下０以上の浮動小数点数乱数
-```
+## 組み込み述語（拡張）
+[SUPERSET.md](SUPERSET.md)をご参照ください。

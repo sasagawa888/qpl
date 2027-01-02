@@ -140,7 +140,7 @@ void init_builtin(void)
     defbuiltin("retractall", b_retractall, 1);
     defbuiltin("retrieveh", b_retrieveh, 3);
     defbuiltin("removeh", b_removeh, 3);
-    defbuiltin("removeallh", b_removeallh, 2);
+    defbuiltin("removeallh", b_removeallh, 1);
     defbuiltin("rename", b_rename, 2);
     defbuiltin("replace", b_replace, 2);
     defbuiltin("reset_op", b_reset_op, 0);
@@ -161,7 +161,7 @@ void init_builtin(void)
     defbuiltin("string_length", b_string_length, 2);
     defbuiltin("string_term", b_string_term, 2);
     defbuiltin("spy", b_spy, 1);
-    defbuiltin("substring", b_substring, 3);
+    defbuiltin("substring", b_substring, 4);
     defbuiltin("syntaxerrors", b_syntaxerrors, 2);
     defbuiltin("system", b_system, 1);
     defbuiltin("tab", b_tab, list2(1, 2));
