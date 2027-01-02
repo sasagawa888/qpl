@@ -1,4 +1,4 @@
-# N-Prolog Mathematics Library Reference
+# Quick-Prolog Mathematics Library Reference
 This module provides basic mathematical and set-theoretical tools for symbolic computation, including sets, functions, topology, and permutations.
 
 math Module Reference

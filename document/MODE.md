@@ -1,4 +1,4 @@
-# Mode inference in SCBM-Prolog
+# Mode inference in Quick-Prolog
 
 The [mode module](../library/mode.pl) estimates which arguments a predicate uses as inputs (`+`) and outputs (`-`). It runs independently of the [compiler](COMPILER.md). A candidate describes a possible calling pattern. It does not guarantee that a call will succeed or terminate.
 
@@ -7,7 +7,7 @@ The [mode module](../library/mode.pl) estimates which arguments a predicate uses
 Start `./scbm` from the repository root. The [sample file](../tests/scbm_mode_sample.pl) defines six predicates, including a difference-list quicksort.
 
 ```text
-SCBM-Prolog Ver 1.88 [30M cells]
+Quick-Prolog Ver 1.00 [30M cells]
 
 ?- use_module(mode).
 yes

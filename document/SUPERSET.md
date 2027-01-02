@@ -1,6 +1,6 @@
-# SCBM-Prolog extensions
+# Quick-Prolog extensions
 
-SCBM-Prolog extends the ARITY/PROLOG dialect with selected features from
+Quick-Prolog extends the ARITY/PROLOG dialect with selected features from
 ISO Prolog and other Prolog systems. See [ISO differences](ISO-Differences.md)
 for the scope of compatibility.
 

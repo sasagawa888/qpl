@@ -1,4 +1,4 @@
-# SCBM-Prolog Standard Library (`stdlib`)
+# Quick-Prolog Standard Library (`stdlib`)
 
 ## Overview
 

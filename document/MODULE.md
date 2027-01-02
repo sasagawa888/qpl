@@ -1,5 +1,5 @@
 # Module
-SCBM-Prolog has several modularized libraries.
+Quick-Prolog has several modularized libraries.
 
 ## Standard and extension libraries
 

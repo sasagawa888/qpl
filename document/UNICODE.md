@@ -1,5 +1,5 @@
 # Unicode
-N-Prolog supports UNICODE.
+Quick-Prolog supports UNICODE.
 Internally, it uses UTF-8.
 
 # Example

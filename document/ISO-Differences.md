@@ -1,6 +1,6 @@
 # ISO Differences
 
-SCBM-Prolog intentionally differs from ISO Prolog in several respects. These differences are design decisions rather than implementation limitations.
+Quick-Prolog intentionally differs from ISO Prolog in several respects. These differences are design decisions rather than implementation limitations.
 SCBM is based on the design philosophy of returning to the fundamental principles of SLD refutation and minimizing deviations from pure logic programming. This approach is intended to make the system easier to understand and its implementation simpler.
 
 ## If-Then-Else Construct (`->` and `;`)

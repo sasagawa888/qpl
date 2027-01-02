@@ -1,7 +1,7 @@
 # Compiler
 
 # Usage
-To use the compiler in SCBM-Prolog, you need to load the module. Compilation is performed using compile_file/1.
+To use the compiler in Quick-Prolog, you need to load the module. Compilation is performed using compile_file/1.
 
 ```
 SCBM-Prolog 

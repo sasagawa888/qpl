@@ -1,4 +1,4 @@
-# The SCBM-Prolog Execution Model
+# The SCBM Execution Model
 
 ## Understanding Proof Sequences and Continuations Through `append/3`
 

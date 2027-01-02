@@ -1,6 +1,6 @@
 # Utils
 
-A small parsing toolkit for N-Prolog.
+A small parsing toolkit for Quick-Prolog.
 
 This module provides:
 
