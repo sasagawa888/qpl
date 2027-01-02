@@ -4,7 +4,7 @@
 To use the compiler in Quick-Prolog, you need to load the module. Compilation is performed using compile_file/1.
 
 ```
-SCBM-Prolog 
+Quick-Prolog 
 ?- use_module(compiler).
 yes
 ?- compile_file('./tests/fact.pl').
@@ -75,7 +75,7 @@ perf record -e cycles:u -- ./scbm
 perf report --stdio --no-children
 
 # C inline
-SCBM-Prolog allows embedding C code in the body section. When a string is passed to cinline/1, it is directly embedded into the compiled code as is.
+Quick-Prolog allows embedding C code in the body section. When a string is passed to cinline/1, it is directly embedded into the compiled code as is.
 
 See [tests/ack1.pl](../tests/ack1.pl) for compilation and usage instructions. Use small non-negative integers for M and N.
 

@@ -149,7 +149,7 @@ determiner　det
 verb　phrase
 ```
 
-Let's run this on the N-Prolog processing system.
+Let's run this on the Quick-Prolog processing system.
 You can check if the sentence is correct with the predicate phrase. 
 
 

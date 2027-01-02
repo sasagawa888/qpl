@@ -5,7 +5,7 @@ SCBM is based on the design philosophy of returning to the fundamental principle
 
 ## If-Then-Else Construct (`->` and `;`)
 
-The procedural control construct `(Condition -> Then ; Else)` is intentionally excluded from SCBM-Prolog.
+The procedural control construct `(Condition -> Then ; Else)` is intentionally excluded from Quick-Prolog.
 
 For conditional execution, load `stdlib` with `:- use_module(stdlib).`
 Use `ifthen(Condition, Then)` or `ifthenelse(Condition, Then, Else)`.
@@ -14,7 +14,7 @@ Only failure of `Condition` selects `Else`.
 
 ## `!` (Cut)
 
-SCBM-Prolog allows at most one cut in the body of a clause. Multiple cuts within the same clause body are not permitted.
+Quick-Prolog allows at most one cut in the body of a clause. Multiple cuts within the same clause body are not permitted.
 
 ## Negation as failure
 
@@ -24,11 +24,11 @@ Both test whether `Goal` finitely fails. Neither implements classical negation.
 
 ## Nested Disjunctions
 
-SCBM-Prolog does not permit nested disjunctions. In a disjunction `(A ; B)`, neither `A` nor `B` may contain another disjunction.
+Quick-Prolog does not permit nested disjunctions. In a disjunction `(A ; B)`, neither `A` nor `B` may contain another disjunction.
 
 ## `bagof/3` and `setof/3` inside `findall/3`
 
-SCBM-Prolog does not support calls to `bagof/3` or `setof/3` within the goal of `findall/3`. The result of the outer `findall/3` is unspecified in these cases.
+Quick-Prolog does not support calls to `bagof/3` or `setof/3` within the goal of `findall/3`. The result of the outer `findall/3` is unspecified in these cases.
 
 ## module
 

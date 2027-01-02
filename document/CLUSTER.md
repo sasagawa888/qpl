@@ -1,5 +1,5 @@
 # Cluster
-By using the distributed parallel features of N-Prolog, you can use a Raspberry Pi cluster machine as a parallel Prolog machine. Below is a memo for that.
+By using the distributed parallel features of Quick-Prolog, you can use a Raspberry Pi cluster machine as a parallel Prolog machine. Below is a memo for that.
 
 Running boot.sh at Boot on Raspberry Pi (Network-Ready)
 
@@ -36,7 +36,7 @@ sudo nano /etc/systemd/system/npl.service
 
 ```
 [Unit]
-Description=Run N-Prolog at boot after network is ready
+Description=Run Quick-Prolog at boot after network is ready
 After=network-online.target
 Wants=network-online.target
 

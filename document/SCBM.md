@@ -908,7 +908,7 @@ Reverse links after a partial restoration:
 
 Here, `X` is a node belonging to an earlier expansion. The forward chain is valid, but reverse traversal starting at `D` does not return through `C`. Backtracking can consequently follow the wrong proof sequence.
 
-The solution introduced in SCBM-Prolog v1.80 is `Srepair()`. The repair operation uses the restored forward chain as the authoritative representation of the proof sequence and reconstructs the corresponding `front` links.
+The solution introduced in Quick-Prolog v1.80 is `Srepair()`. The repair operation uses the restored forward chain as the authoritative representation of the proof sequence and reconstructs the corresponding `front` links.
 
 Conceptually, for each adjacent pair of nodes in the affected sequence:
 

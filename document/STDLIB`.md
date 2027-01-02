@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `stdlib` module provides a small collection of commonly used predicates written in Prolog rather than implemented as built-ins. This keeps the SCBM-Prolog core lightweight and makes the library's behavior easy to inspect, modify, and compile together with user programs.
+The `stdlib` module provides a small collection of commonly used predicates written in Prolog rather than implemented as built-ins. This keeps the Quick-Prolog core lightweight and makes the library's behavior easy to inspect, modify, and compile together with user programs.
 
 The documentation below describes **the supplied implementation**, including its operational limitations. It does not imply full ISO Prolog compatibility.
 
@@ -305,7 +305,7 @@ ifthenelse(_, _, Else) :-
 - These predicates are provided through the standard library rather than requiring user programs to define them individually.
 - Backtracking behavior follows the order of the clauses and goals shown above.
 - `not/1` and `\+/1` use negation as failure and do not perform classical logical negation.
-- The examples show logical answers in a conventional Prolog style. Exact prompts, continuation characters, and variable formatting may differ in the SCBM-Prolog REPL.
+- The examples show logical answers in a conventional Prolog style. Exact prompts, continuation characters, and variable formatting may differ in the Quick-Prolog REPL.
 - List-processing predicates are primarily intended for proper lists; calls with free or partially instantiated lists can create unbounded search spaces.
 - The library intentionally favors small, readable definitions over specialized optimizations or full compatibility with every ISO Prolog library predicate.
 

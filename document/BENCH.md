@@ -1,6 +1,6 @@
-# Quick-Prolog・SCBM-Prolog ベンチマーク結果
+# Quick-Prolog・Quick-Prolog ベンチマーク結果
 
-## SCBM-Prolog 2.20
+## Quick-Prolog 2.20
 
 ### 計測方法
 
@@ -29,7 +29,7 @@
 
 `/usr/bin/time` で測ったBoyer の最大常駐メモリの中央値は、インタプリタ版が 1.84 GiB、コンパイル版が 3.53 GiB だった。
 
-## SCBM-Prolog 2.22 と Scryer-Prolog の比較
+## Quick-Prolog 2.22 と Scryer-Prolog の比較
 
 2026年12月27日、Scryer-Prolog（`e7ac3ae`）と比較した。CPU 時間は秒単位の中央値で、時間比は SCBM コンパイル版の時間を Scryer の時間で割った値。1 未満なら SCBM が速い。
 

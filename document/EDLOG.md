@@ -1,10 +1,10 @@
 # Edlog
-Edlog is a simple editor for N-Prolog. Edlog is subset Edwin.
+Edlog is a simple editor for Quick-Prolog. Edlog is subset Edwin.
 
 ![Edlog](screen1.png)
 
 ## Invocation
-`edit(filename)` in the N-Prolog REPL.
+`edit(filename)` in the Quick-Prolog REPL.
 
 `edlog` or `edlog filename` on terminal.
 
@@ -70,7 +70,7 @@ Edlog supports Unicode.
 ![Edlog](screen2.png)
 
 # Tmux
-Using tmux is very convenient. Pressing CTRL+B followed by % will split the screen into two panes. You can start Edlog on the left side and N-Prolog on the right side. When you want to finish, detach by pressing CTRL+B followed by D in the terminal. To reattach, use tmux attach. The previous state will be restored.
+Using tmux is very convenient. Pressing CTRL+B followed by % will split the screen into two panes. You can start Edlog on the left side and Quick-Prolog on the right side. When you want to finish, detach by pressing CTRL+B followed by D in the terminal. To reattach, use tmux attach. The previous state will be restored.
 
 
 To easily move between the two split screens, add the following setting to the ~/.tmux.conf file:

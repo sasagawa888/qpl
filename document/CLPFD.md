@@ -231,7 +231,7 @@ when propagate get NO , unbind free variables.
 I
 
 # AC-3
-In N-Prolog version 4.35, the AC-3 algorithm has been implemented. It is integrated into the label predicate.
+In Quick-Prolog version 4.35, the AC-3 algorithm has been implemented. It is integrated into the label predicate.
 During preprocessing, label reduces the solution space using AC-3. After that, it performs generate-and-test while considering satisfiability within the reduced solution space.
 The code is shown below. For details, please refer to the file clp.c.
 

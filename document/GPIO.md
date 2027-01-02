@@ -1,6 +1,6 @@
 # GPIO (libgpiod)
 
-On Raspberry Pi, N-Prolog can access GPIO through libgpiod. If libgpiod-dev is installed, these functions are available. Otherwise they are disabled.
+On Raspberry Pi, Quick-Prolog can access GPIO through libgpiod. If libgpiod-dev is installed, these functions are available. Otherwise they are disabled.
 
 # Spec
 - gpio_init/0

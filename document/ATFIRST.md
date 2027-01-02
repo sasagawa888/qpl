@@ -48,7 +48,7 @@ sudo make install USE_WIRINGPI=1
 This document provides an overview of many documents. Please read it first.
 
 ![UserManual](MANUAL.md)
-This is the user manual for N-Prolog.
+This is the user manual for Quick-Prolog.
 
 ![Chacker](CHECKER.md)
 This is a description of the Prolog code checker library using static analysis.
@@ -57,14 +57,14 @@ This is a description of the Prolog code checker library using static analysis.
 This is a description of the CLP(FD) library.
 
 ![Compiler](COMPILER.md)
-This is a description of the N-Prolog compiler.
+This is a description of the Quick-Prolog compiler.
 
 
 ![DCG](DCG.md)
 This is a description of the DCG library.
 
 ![Edlog](EDLOG.md)
-This is a description of Edlog, a CUI editor dedicated to N-Prolog.
+This is a description of Edlog, a CUI editor dedicated to Quick-Prolog.
 
 ![JSON](JSON.md)
 This is a description of the JSON library.
@@ -73,7 +73,7 @@ This is a description of the JSON library.
 This is a description of the List library.
 
 ![Module](MODULE.md)
-This is a description of the module functionality in N-Prolog.
+This is a description of the module functionality in Quick-Prolog.
 
 ![MultipleWorld](MPW.md)
 This is a description of Professor Hideyuki Nakashima's multiple world mechanism.
@@ -82,10 +82,10 @@ This is a description of Professor Hideyuki Nakashima's multiple world mechanism
 This is a library for interfacing with OpenGL.
 
 ![Parallel1](PARA1.md)
-This is a description of the distributed parallel features in N-Prolog.
+This is a description of the distributed parallel features in Quick-Prolog.
 
 ![Parallel2](PARA2.md)
-This is a description of the multi-thread parallel features in N-Prolog.
+This is a description of the multi-thread parallel features in Quick-Prolog.
 
 ![Plot](PLOT.md)
 This is a library for interfacing with Gnuplot.
@@ -106,7 +106,7 @@ This is a library for interfacing with Tcl/Tk.
 This is a description of extended predicates for TCP/IP communication.
 
 ![Unicode](UNICODE.md)
-This is a description of how Unicode is handled in N-Prolog.
+This is a description of how Unicode is handled in Quick-Prolog.
 
 ![WiringPI](WIRINGPI.md)
 On Raspberry Pi, predicates for WiringPi are installed. This is their description.

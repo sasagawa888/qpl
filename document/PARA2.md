@@ -1,5 +1,5 @@
 # Multi-thread Parallel
-This is a multi-thread parallel extension for N-Prolog. N-Prolog is oriented toward computational experiments and aims to explore the potential of Prolog in medium-scale parallel computation with distributed parallel.
+This is a multi-thread parallel extension for Quick-Prolog. Quick-Prolog is oriented toward computational experiments and aims to explore the potential of Prolog in medium-scale parallel computation with distributed parallel.
 
 > **BIGNUM is not thread-safe.** Due to memory limitations, avoid arbitrary-precision integer arithmetic in parallel goals.
 

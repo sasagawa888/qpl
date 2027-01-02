@@ -489,7 +489,7 @@ Xが参照番号かどうかを調べる。
 
 ### □ save
 前回のセーブ後にデータベースに加えられた変更の全てをセーブする。
-N-Prolog起動時にセーブしたファイルを読み込む。
+Quick-Prolog起動時にセーブしたファイルを読み込む。
 
 ### □ save(Name)
 内部データベースを指定のNameのプログラム名でセーブする。
@@ -623,7 +623,7 @@ no
 
 ### □ atom_concat(A1,A2,A3)
 アトム A1 と A2 を連結した結果を A3 にユニフィケーションする。  
-※ N-Prolog では分解方向（例: atom_concat(X,b,ab)）はサポートしていない。
+※ Quick-Prolog では分解方向（例: atom_concat(X,b,ab)）はサポートしていない。
 
 
 ### □ append(L1,L2,L3)
@@ -849,7 +849,7 @@ Stream の性質 Property を取得または列挙する。
 
 ### □ dynamic(PredSpec)
 PredSpec を動的述語として宣言する。  
-※ N-Prolog では foo/1 と指定した場合，foo 述語全体が dynamic となる。
+※ Quick-Prolog では foo/1 と指定した場合，foo 述語全体が dynamic となる。
 
 
 ### □ initialization(Goal)
@@ -1070,7 +1070,7 @@ v -->[bites].
 動詞句　verb phrase　vp
 ```
 
-これをN-Prolog処理系で動かしてみましょう。
+これをQuick-Prolog処理系で動かしてみましょう。
 phraseという述語で文が正しいかどうかを確認することができます。
 
 
@@ -1147,7 +1147,7 @@ compile_file('tests/queens.pl').
 testsフォルダのmpw.plファイルに例題があります。参照　第7章　https://www.jstage.jst.go.jp/article/jjsai/2/3/2_367/_pdf
 
 ## Edlog エディタ
-EdlogはN-Prolog専用のエディタです。
+EdlogはQuick-Prolog専用のエディタです。
 
 ### 起動
 edlog  あるいは　edlog filename と端末から入力してください。

@@ -33,7 +33,7 @@ print(tf.add(1, 2).numpy())
 ```
 
 ```
-SCBM-Prolog Ver 1.98
+Quick-Prolog Ver 1.98
 ?- use_module(python).
 yes
 ?- send_python('./tests/calc.py',X).

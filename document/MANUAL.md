@@ -497,7 +497,7 @@ Delete the directory.
 
 ### □ save
 Save all changes made to the database since the last save.
-Load the saved file when starting N-Prolog.
+Load the saved file when starting Quick-Prolog.
 
 ### □ save(Name)
 Save the internal database with the specified program name, Name.
@@ -633,7 +633,7 @@ no
 
 ### □ atom_concat(A1,A2,A3)
 Concatenates atoms A1 and A2 and unifies the result with A3.  
-*Note:* In N-Prolog, decomposition mode (e.g. `atom_concat(X,b,ab)`) is not supported.
+*Note:* In Quick-Prolog, decomposition mode (e.g. `atom_concat(X,b,ab)`) is not supported.
 
 ### □ append(L1,L2,L3)
 Load with `:- use_module(stdlib).` before use.
@@ -821,7 +821,7 @@ Retrieves or enumerates Property of Stream.
 
 ### □ dynamic(PredSpec)
 Declares PredSpec as a dynamic predicate.  
-*Note:* In N-Prolog, if `foo/1` is specified, the entire predicate `foo` becomes dynamic.
+*Note:* In Quick-Prolog, if `foo/1` is specified, the entire predicate `foo` becomes dynamic.
 
 ### □ initialization(Goal)
 Executes Goal when the file is loaded.
@@ -1020,7 +1020,7 @@ determiner　det
 verb　phrase
 ```
 
-Let's run this on the N-Prolog processing system.
+Let's run this on the Quick-Prolog processing system.
 You can check if the sentence is correct with the predicate phrase. 
 
 
@@ -1088,7 +1088,7 @@ There is an example in the mpw.pl file in the tests folder.
 See Chapter 7 https://stacks.stanford.edu/file/druid:bv252vf8932/bv252vf8932.pdf
 
 ## Edlog editor
-Edlog is editor for N-Prolog.
+Edlog is editor for Quick-Prolog.
 
 
 ### invoke

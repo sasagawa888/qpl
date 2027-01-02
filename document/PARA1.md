@@ -1,13 +1,13 @@
 # Distributed Parallel
-This is a distributed parallel extension for N-Prolog. N-Prolog is oriented toward computational experiments and aims to explore the potential of Prolog in medium-scale distributed parallel computation.
+This is a distributed parallel extension for Quick-Prolog. Quick-Prolog is oriented toward computational experiments and aims to explore the potential of Prolog in medium-scale distributed parallel computation.
 
 ![DP](para1.png)
 
 # Invoke
 
-npl -n on child machine terminal. N-Prolog runs with network mode.
+npl -n on child machine terminal. Quick-Prolog runs with network mode.
 
-N-Prolog on parent machine terminal. and dp_create/1 to establish TCP/IP between child Prolog.
+Quick-Prolog on parent machine terminal. and dp_create/1 to establish TCP/IP between child Prolog.
 
 # Spec
 

@@ -115,13 +115,13 @@ yes
 
 ## Differences from ISO Prolog
 
-SCBM-Prolog omits or handles the following features differently.
+Quick-Prolog omits or handles the following features differently.
 
 - `open/3` follows the ARITY/PROLOG calling convention.
 - `multifile/1`, `include/1`, `ensure_loaded/1`, `current_prolog_flag/2` and `set_prolog_flag/2` are unsupported.
 - Backslash continuation of long atoms is unsupported.
 - For character codes, use `char_code(X,0x23)` to obtain `X = '#'` instead of the escape notation `'\0x23\'`.
-- Conditional constructs such as `P -> Q` and `(P -> Q ; R)` are outside the SCBM-Prolog specification.
+- Conditional constructs such as `P -> Q` and `(P -> Q ; R)` are outside the Quick-Prolog specification.
 
 ## Modules
 
@@ -145,7 +145,7 @@ modules in the calling program instead. See [Modules](MODULE.md).
 
 ## Arithmetic
 
-SCBM-Prolog accepts both `^` and `**` for exponentiation and both
+Quick-Prolog accepts both `^` and `**` for exponentiation and both
 `div` and `//` for integer division.
 
 ```prolog
