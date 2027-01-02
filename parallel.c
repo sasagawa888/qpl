@@ -337,7 +337,7 @@ int b_dp_close(int arglist, int rest, int th)
 
 
 	if (child_flag) {
-	    printf("N-Prolog exit network mode.\n");
+	    printf("Quick-Prolog exit network mode.\n");
 	    longjmp(buf, 2);
 	}
 
@@ -369,7 +369,7 @@ int b_dp_halt(int arglist, int rest, int th)
 
 
 	if (child_flag) {
-	    printf("N-Prolog exit network mode.\n");
+	    printf("Quick-Prolog exit network mode.\n");
 	    receiver_exit_flag = 1;
 	    shutdown_flag = 1;
 	    longjmp(buf, 2);
